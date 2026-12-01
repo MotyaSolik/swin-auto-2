@@ -9,18 +9,19 @@ const MODELS = {
   taxi: { name: 'Такси «Пятак»', l: 48, w: 24, max: 420, acc: 340, grip: 9, turn: 3.0, mass: 1, hp: 100, value: 600 },
   truck: { name: 'Сало-Трак', l: 74, w: 30, max: 280, acc: 170, grip: 8, turn: 2.0, mass: 2.6, hp: 230, value: 900 },
   police: { name: 'ППС «Патруль»', l: 50, w: 25, max: 490, acc: 430, grip: 10, turn: 3.1, mass: 1.25, hp: 140, value: 1500 },
+  sausage: { name: 'Сосиско-Мобиль', l: 54, w: 27, max: 340, acc: 250, grip: 8, turn: 2.6, mass: 1.5, hp: 120, value: 900 },
   gang: { name: 'Кабан GT', l: 48, w: 25, max: 470, acc: 420, grip: 9.5, turn: 3.0, mass: 1.15, hp: 110, value: 1800 },
 };
 const CAR_COLORS = ['#d23c3c', '#2e6fd1', '#e8e8e8', '#26282c', '#f0c419', '#7d4ad1', '#e67e22', '#1fa37a', '#8a8f99', '#c2185b', '#6d4c41', '#00acc1', '#ff8fb1'];
-const TRAFFIC_MIX = ['compact', 'compact', 'sedan', 'sedan', 'sedan', 'pickup', 'van', 'taxi', 'taxi', 'truck', 'sports'];
-const RADIO = ['Хрюк FM', 'Радио «Помойка» 101.3', 'Свиношансон', 'Lo-Fi Корыто', 'Желудь-Джаз', 'Радио «Визг»', 'Бекон-Рок 88.8'];
+const TRAFFIC_MIX = ['compact', 'compact', 'sedan', 'sedan', 'sedan', 'pickup', 'van', 'taxi', 'taxi', 'truck', 'sports', 'sausage'];
+const RADIO = ['Хрюк FM', 'Радио «Помойка» 101.3', 'Свиношансон', 'Lo-Fi Корыто', 'Желудь-Джаз', 'Радио «Визг»', 'Бекон-Рок 88.8', 'Радио «Маяк Окорока»', 'Шпроты FM'];
 
 let CAR_ID = 0;
 class Car {
   constructor(model, x, y, a, color) {
     this.id = ++CAR_ID; this.model = model; this.m = MODELS[model];
     this.x = x; this.y = y; this.a = a; this.vx = 0; this.vy = 0; this.av = 0;
-    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : pick(CAR_COLORS));
+    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : model === 'sausage' ? '#ffd23f' : pick(CAR_COLORS));
     this.hp = this.m.hp; this.state = 'ok'; this.burn = 0;
     this.driver = null; this.ctl = { th: 0, st: 0, hb: false };
     this.ai = null; this.knock = 0; this.siren = false; this.parked = false; this.mission = false;

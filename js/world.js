@@ -1,20 +1,20 @@
 'use strict';
-// ---------- Генерация города Свинополис ----------
+// ---------- Генерация города Порт-Окорок ----------
 const TL = { GRASS: 0, ROAD: 1, WALK: 2, BUILD: 3, WATER: 4, PARK: 5, LOT: 6, SAND: 7 };
 const DIRV = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // 0=восток 1=юг 2=запад 3=север
 const PED_OK = [false, false, true, false, false, true, true, true];
 
+// районы Порт-Окорока (индексы: 0 центр, 1 остальное, 2 север, 3 юг, 4 побережье, 5 запад)
 const DISTRICTS = [
-  { name: 'Свинячий Центр', roof: ['#8a93a6', '#6f7b91', '#a3a9b5', '#5d6779', '#7f8aa0', '#9aa0ad'], wall: ['#4a5160', '#3f4655', '#565d6c'], h: [1.5, 2.9], park: 0.05, lot: 0.08, max: 6 },
-  { name: 'Хлевный Квартал', roof: ['#b5654b', '#a0583f', '#c47a55', '#8f4f3c', '#9c7259'], wall: ['#6b3e30', '#5e382c', '#77503d'], h: [0.7, 1.3], park: 0.12, lot: 0.08, max: 4 },
-  { name: 'Грязные Лужи', roof: ['#7a6a4f', '#8b7355', '#6e5f47', '#9b8460', '#6f7a4f'], wall: ['#4d4232', '#5a4a36'], h: [0.45, 0.85], park: 0.22, lot: 0.06, max: 3 },
-  { name: 'Промзона «Сало»', roof: ['#7c7f80', '#93968f', '#6b6f70', '#a8a58f', '#86837a'], wall: ['#4c4f50', '#555850'], h: [0.6, 1.1], park: 0.04, lot: 0.22, max: 7 },
-  { name: 'Пятачковый Пляж', roof: ['#e8d7b0', '#f2c6a0', '#d9e3e8', '#f0b8b8', '#bfe3d0'], wall: ['#a89a7a', '#b09080', '#90a4ad'], h: [0.5, 1.0], park: 0.16, lot: 0.1, max: 4 },
-  { name: 'Желудёвая Роща', roof: ['#6d8b4f', '#8d6e4f', '#7f6a5a', '#5f7d5a', '#a07a5a'], wall: ['#4a5a38', '#5a4a3a'], h: [0.45, 0.9], park: 0.28, lot: 0.05, max: 3 },
+  { name: TXT.districts[0], roof: ['#8a93a6', '#6f8aa8', '#a3b4c5', '#5d6f89', '#7f9ab0', '#9aa8bd'], wall: ['#3e5a78', '#46627e', '#55657a'], h: [1.6, 3.2], park: 0.05, lot: 0.07, max: 6 },
+  { name: TXT.districts[1], roof: ['#b5654b', '#a0583f', '#c47a55', '#8f4f3c', '#b0805a'], wall: ['#7a4433', '#6e3e30', '#80553f'], h: [0.7, 1.4], park: 0.1, lot: 0.08, max: 4 },
+  { name: TXT.districts[2], roof: ['#c0583a', '#3f7a5a', '#d9d1c0', '#7a4a8a', '#3a5f8f'], wall: ['#e8e0cc', '#d8c8b0', '#f0e6e0'], h: [0.4, 0.8], park: 0.32, lot: 0.04, max: 3 },
+  { name: TXT.districts[3], roof: ['#7c7f80', '#93968f', '#a04040', '#a8a58f', '#86837a'], wall: ['#5c5f60', '#6a5550'], h: [0.6, 1.1], park: 0.03, lot: 0.25, max: 7 },
+  { name: TXT.districts[4], roof: ['#8a5a3a', '#6f7a80', '#9b6b45', '#5a6a70', '#a07050'], wall: ['#5a4a40', '#4a5560'], h: [0.5, 0.9], park: 0.04, lot: 0.5, max: 4 },
+  { name: TXT.districts[5], roof: ['#7d6045', '#8d6e4f', '#6f5a4a', '#5f6d4a', '#a07a5a'], wall: ['#6a5040', '#5a4a3a'], h: [0.45, 0.9], park: 0.16, lot: 0.06, max: 3 },
 ];
 
-const STREETS = ['ул. Пятачковая', 'пр. Хрюшкина', 'Корытный пер.', 'бул. Сальный', 'наб. Грязевая', 'ул. Желудёвая',
-  'пл. Трёх Поросят', 'ул. Копытная', 'пр. Беконный', 'Свинарный туп.', 'ул. Шкварочная', 'ш. Окороковое'];
+const STREETS = TXT.streets;
 
 const World = {
   N: 96, L: 89,
@@ -88,7 +88,7 @@ const World = {
       const d = this.districtAt((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), D = DISTRICTS[d];
       const r = R();
       if (r < D.park || (w * h > 140 && R() < 0.3)) this.makePark(b, R);
-      else if (r < D.park + D.lot) this.makeLot(b, R);
+      else if (r < D.park + D.lot) { if ((d === 4 || d === 3) && R() < 0.75) this.makeContainers(b, R); else this.makeLot(b, R); }
       else this.makeBuildings(b, d, R, ri);
     }
 
@@ -120,6 +120,18 @@ const World = {
       }
     }
     this.decor.push({ type: 'fountain', x: (mx + 0.5) * T, y: (my + 0.5) * T });
+  },
+
+  // контейнерный склад: ряды контейнеров 1×2 тайла с проездами
+  makeContainers(b, R) {
+    const cols = ['#c0392b', '#2e6fd1', '#1fa37a', '#e67e22', '#f0c419', '#7d4ad1', '#8a8f99', '#00acc1'];
+    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) this.set(x, y, TL.LOT);
+    for (let y = b.y0; y <= b.y1; y += 2) for (let x = b.x0 + (y % 2); x + 1 <= b.x1; x += 3) {
+      if (R() < 0.3) continue;
+      const idx = this.buildings.length, c = cols[Math.floor(R() * cols.length)];
+      this.buildings.push({ x, y, w: 2, h: 1, hgt: R() < 0.4 ? 0.7 : 0.35, d: 4, roof: c, wall: c, seed: (R() * 1e9) | 0, label: null, cont: true });
+      for (let xx = x; xx <= x + 1; xx++) { this.set(xx, y, TL.BUILD); this.bmap[y * this.N + xx] = idx; }
+    }
   },
 
   makeLot(b, R) {
@@ -180,37 +192,46 @@ const World = {
 
   placeSpecials() {
     const L = this.L, N = this.N, used = [];
+    const PLC = TXT.places;
     const defs = [
-      ['bacon', L * 0.42, N * 0.6, 'ГАРАЖ БЕКОНА', '#d94f8a'],
-      ['bank', L * 0.5, N * 0.47, 'СВИНСКИЙ БАНК', '#e0b23a'],
-      ['police', L * 0.27, N * 0.36, 'ППС', '#2f5fbf'],
-      ['hospital', L * 0.68, N * 0.28, 'БОЛЬНИЦА', '#f0f0f0'],
-      ['paint1', L * 0.2, N * 0.76, 'ХРЮ-ПОКРАСКА', '#4fc94f'],
-      ['paint2', L * 0.8, N * 0.6, 'ХРЮ-ПОКРАСКА', '#4fc94f'],
-      ['scrap', L * 0.55, N * 0.88, 'ХРЮК-УТИЛЬ', '#8a8a7a'],
-      ['pizza', L * 0.66, N * 0.46, 'ПИЦЦА ХРЮ-ХРЮ', '#ff7a1a'],
-      ['taxi', L * 0.28, N * 0.6, 'ТАКСОПАРК', '#ffd23f'],
-      ['race', L * 0.86, N * 0.3, 'ГРЯЗНЫЕ КОЛЁСА', '#3fc8ff'],
-      ['arcade', L * 0.62, N * 0.72, 'ИГРОТЕКА', '#a46bff'],
-      ['home', L * 0.36, N * 0.46, 'ТВОЙ ГАРАЖ', '#9ccc65'],
-      ['lawyer', L * 0.55, N * 0.3, 'АДВОКАТ СВИНКИН', '#5b8cff'],
-      ['gunshop', L * 0.18, N * 0.5, 'ХРЮ-СТВОЛ', '#c0392b'],
+      ['bacon', L * 0.42, N * 0.6, PLC.bacon, '#d94f8a'],
+      ['factory', L * 0.5, N * 0.86, PLC.factory, '#a83232'],
+      ['bank', L * 0.5, N * 0.47, PLC.bank, '#e0b23a'],
+      ['police', L * 0.27, N * 0.36, PLC.police, '#2f5fbf'],
+      ['hospital', L * 0.68, N * 0.28, PLC.hospital, '#f0f0f0'],
+      ['paint1', L * 0.2, N * 0.76, PLC.paint1, '#4fc94f'],
+      ['paint2', L * 0.8, N * 0.6, PLC.paint2, '#4fc94f'],
+      ['scrap', L * 0.7, N * 0.9, PLC.scrap, '#8a8a7a'],
+      ['pizza', L * 0.66, N * 0.46, PLC.pizza, '#ff7a1a'],
+      ['taxi', L * 0.28, N * 0.6, PLC.taxi, '#ffd23f'],
+      ['race', L * 0.86, N * 0.75, PLC.race, '#3fc8ff'],
+      ['arcade', L * 0.62, N * 0.72, PLC.arcade, '#a46bff'],
+      ['home', L * 0.36, N * 0.46, PLC.home, '#9ccc65'],
+      ['lawyer', L * 0.55, N * 0.3, PLC.lawyer, '#5b8cff'],
+      ['gunshop', L * 0.18, N * 0.5, PLC.gunshop, '#c0392b'],
     ];
     for (const [id, px, py, label, roof] of defs) {
       const cands = this.buildings
-        .filter(b => !b.label && b.w * b.h >= 4)
+        .filter(b => !b.label && !b.cont && b.w * b.h >= (id === 'factory' ? 9 : 4))
         .map(b => ({ b, s: Math.hypot(b.x + b.w / 2 - px, b.y + b.h / 2 - py) }))
         .filter(o => !used.some(u => Math.hypot(u.x - (o.b.x + o.b.w / 2), u.y - (o.b.y + o.b.h / 2)) < 11))
         .sort((a, c) => a.s - c.s);
       for (const { b } of cands) {
         const m = this.markerFor(b);
         if (!m) continue;
-        b.label = label; b.roof = roof; b.special = id; b.hgt = Math.min(b.hgt, 1.1);
+        b.label = label; b.roof = roof; b.special = id; b.hgt = id === 'factory' ? 1.4 : Math.min(b.hgt, 1.1);
         used.push({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
         this.places[id] = { x: m.x, y: m.y, id, label, b };
         break;
       }
     }
+    // причал, портовые краны и маяк на побережье
+    const coast = [];
+    for (let y = 3; y < N - 3; y++) if (this.type(L, y) === TL.SAND && this.type(L - 1, y) !== TL.BUILD) coast.push(y);
+    const py = coast.find(y => y > N * 0.62) || coast[Math.floor(coast.length * 0.6)];
+    this.places.pier = { x: (L + 0.5) * T, y: (py + 0.5) * T, id: 'pier', label: TXT.places.pier };
+    for (const y of coast) if (y > N * 0.45 && y % 11 === 3) this.decor.push({ type: 'crane', x: (L + 0.5) * T, y: (y + 0.5) * T });
+    this.decor.push({ type: 'lighthouse', x: (L + 0.5) * T, y: (coast[1] + 0.5) * T });
   },
 
   buildMinimap() {

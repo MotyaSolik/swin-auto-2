@@ -13,11 +13,12 @@ const PHONE_APPS = [
 const busyReply = 'Ты уже занят делом. Сначала закончи задание (или брось его: Backspace).';
 
 const PHONE_CONTACTS = [
-  { name: 'Дядя Бекон', sub: 'Работа по сюжету', face: '#f4a6b8', call() {
-    if (Missions.cur) return { text: 'Бекон: «' + busyReply + '»' };
-    if (Missions.storyIdx >= STORY.length) return { text: 'Бекон: «Я тебе больше не босс, поросёнок. Зарабатывай сам!»' };
-    return { text: 'Бекон: «Есть дело. Слушай...»', then() { Phone.close(); Missions.openGiver(GIVERS[0]); } };
+  { name: TXT.boss, sub: TXT.bossSub, face: '#f4a6b8', call() {
+    if (Missions.cur) return { text: 'Ветчина: «' + busyReply + '»' };
+    if (Missions.storyIdx >= STORY.length) return { text: 'Ветчина: «Порт наш, Боров! Теперь зарабатывай сам.»' };
+    return { text: 'Ветчина: «Есть дело. Слушай...»', then() { Phone.close(); Missions.openGiver(GIVERS[0]); } };
   } },
+  { name: TXT.contactsExtra.bacon, sub: TXT.contactsExtra.baconSub, face: '#e892a6', call() { return { text: pick(TXT.contactsExtra.baconCalls) }; } },
   { name: 'Механик Шкворень', sub: 'Починит тачку на месте · $300', face: '#c9a227', call() {
     const c = P.car;
     if (!c) return { text: 'Шкворень: «Чинить-то что? Ты ж пешком.»' };
@@ -42,17 +43,17 @@ const PHONE_CONTACTS = [
     if (s - 1 <= 0) Police.clearWanted(); else { Police.wanted = s - 1; Police.calm = 0; }
     return `Свинкин: «Я договорился. Звёзд стало ${Math.max(0, s - 1)}.» −$500`;
   } },
-  { name: 'Таксопарк «Пятак»', sub: 'Взять смену таксиста', face: '#ffd23f', call() {
+  { name: TXT.taxiName, sub: 'Взять смену таксиста', face: '#ffd23f', call() {
     if (Missions.cur) return { text: 'Диспетчер: «' + busyReply + '»' };
-    return { text: 'Диспетчер Хрюня: «Клиент уже ждёт, адрес на карте!»', then() { Phone.close(); Missions.start(taxiJob()); } };
+    return { text: TXT.taxiBoss + ': «Клиент уже ждёт, адрес на карте!»', then() { Phone.close(); Missions.start(taxiJob()); } };
   } },
-  { name: 'Пиццерия «Хрю-Хрю»', sub: 'Развезти 3 пиццы', face: '#ff7a1a', call() {
-    if (Missions.cur) return { text: 'Повар Окорок: «' + busyReply + '»' };
-    return { text: 'Повар Окорок: «Пиццы уже в пути к тебе, адреса на карте. Бегом!»', then() { Phone.close(); Missions.start(pizzaJob()); } };
+  { name: TXT.foodName, sub: 'Развезти 3 шаурмы', face: '#ff7a1a', call() {
+    if (Missions.cur) return { text: TXT.foodBoss + ': «' + busyReply + '»' };
+    return { text: TXT.foodBoss + ': «Шаурма уже в пути к тебе, адреса на карте. Бегом!»', then() { Phone.close(); Missions.start(pizzaJob()); } };
   } },
-  { name: 'Шкварка', sub: 'Гонка «Грязные колёса»', face: '#3fc8ff', call() {
-    if (Missions.cur) return { text: 'Шкварка: «' + busyReply + '»' };
-    return { text: 'Шкварка: «Жду на старте, метка на карте!»', then() { Phone.close(); Missions.start(raceJob()); } };
+  { name: TXT.raceBoss, sub: TXT.raceName, face: '#3fc8ff', call() {
+    if (Missions.cur) return { text: TXT.raceBoss + ': «' + busyReply + '»' };
+    return { text: TXT.raceBoss + ': «Жду на старте в доках, метка на карте!»', then() { Phone.close(); Missions.start(raceJob()); } };
   } },
   { name: 'Авто «Свинокар»', sub: 'Пригнать Фаршрари 488 · $1 500', face: '#e74c3c', call() {
     if (P.money < 1500) return { text: 'Менеджер: «Фаршрари стоит $1 500. Денег нет — до свидания.»' };
@@ -90,8 +91,8 @@ const Phone = {
   },
 
   places() {
-    const L = [['bacon', 'Гараж Бекона'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Свинский Банк'],
-      ['taxi', 'Таксопарк'], ['pizza', 'Пиццерия'], ['race', 'Старт гонок'], ['arcade', 'Игротека'], ['home', 'Твой гараж'], ['lawyer', 'Адвокат Свинкин'], ['gunshop', 'Хрю-Ствол'], ['hospital', 'Больница'], ['police', 'Участок ППС']];
+    const L = [['bacon', 'Закусочная Ветчины'], ['factory', 'Мясокомбинат'], ['pier', 'Причал №5'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Портовый Банк'],
+      ['taxi', 'Такси «Якорь»'], ['pizza', 'Шаурма'], ['race', 'Старт гонок в доках'], ['arcade', 'Игротека'], ['home', 'Твой гараж'], ['lawyer', 'Адвокат Свинкин'], ['gunshop', 'Хрю-Ствол'], ['hospital', 'Больница'], ['police', 'Участок ППС']];
     return L.map(([id, name]) => ({ id, name, p: id === 'paint' ? nearestPaint() : World.places[id] })).filter(x => x.p);
   },
 

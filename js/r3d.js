@@ -1,5 +1,5 @@
 'use strict';
-// ---------- 3D-рендер Свинополиса (three.js) ----------
+// ---------- 3D-рендер Порт-Окорока (three.js) ----------
 // Вся логика игры осталась на плоскости (x, y) как в первой части.
 // Здесь мир просто показывается в 3D: x → X, y → Z, высота → Y.
 
@@ -85,13 +85,21 @@ const CarModel = {
       B(-L / 2, L / 2, 3, 5.5, Wd - 2, '#3a3a3e', 1);                         // рама
       B(L / 2, L / 2 + 0.8, 7, 10, Wd - 6, chrome, 1);
       B(L / 2 - 0.4, L / 2 + 0.6, 7, 10, 3, hl, 1, Wd / 2 - 3); B(L / 2 - 0.4, L / 2 + 0.6, 7, 10, 3, hl, 1, -Wd / 2 + 3);
-    } else if (model === 'van') {
+    } else if (model === 'van' || model === 'sausage') {
       B(-L / 2, L / 2, 3.5, 21, Wd, paint, 0);
       B(L / 2 - 9, L / 2 + 0.3, 13, 19.5, Wd - 2.5, glass, 1);                 // лобовое
       B(-L / 2 + 8, L / 2 - 10, 13.5, 18.5, Wd + 0.3, glass2, 1);              // боковые окна
       B(-L / 2 - 0.3, -L / 2 + 8, 6, 9, Wd - 4, '#2a2a2e', 1);                 // бампер
       B(L / 2 - 0.4, L / 2 + 0.6, 8, 11, 4, hl, 1, Wd / 2 - 3.5); B(L / 2 - 0.4, L / 2 + 0.6, 8, 11, 4, hl, 1, -Wd / 2 + 3.5);
       B(-L / 2 - 0.6, -L / 2 + 0.4, 9, 13, 3, tl, 1, Wd / 2 - 2.5); B(-L / 2 - 0.6, -L / 2 + 0.4, 9, 13, 3, tl, 1, -Wd / 2 + 2.5);
+      if (model === 'sausage') {   // огромная сосиска на крыше
+        parts.push({ geo: GEO.cyl, m: M4(-2, 29, 0, 0, 0, Math.PI / 2, 7, L * 0.66, 7), color: '#c8553a', group: 1 });
+        parts.push({ geo: GEO.sph, m: M4(-2 - L * 0.33, 29, 0, 0, 0, 0, 7, 7, 7), color: '#c8553a', group: 1 });
+        parts.push({ geo: GEO.sph, m: M4(-2 + L * 0.33, 29, 0, 0, 0, 0, 7, 7, 7), color: '#c8553a', group: 1 });
+        parts.push({ geo: GEO.box, m: M4(-2, 36.2, 0, 0, 0, 0, L * 0.5, 1.2, 1.6), color: '#ffd23f', group: 1 });
+        B(-6, 2, 21, 22.5, 4, '#555', 1);
+        B(-L / 2 - 0.2, L / 2 - 9, 6, 11, Wd + 0.4, '#d83030', 1);
+      }
     } else {
       const sports = model === 'sports', pick = model === 'pickup';
       const h1 = sports ? 8 : pick ? 11 : 10, h2 = sports ? 13.5 : pick ? 17.5 : 16.5;
@@ -402,6 +410,17 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     this.bInfo = [];
     for (const b of World.buildings) {
       const x0 = b.x * T, z0 = b.y * T, x1 = x0 + b.w * T, z1 = z0 + b.h * T;
+      if (b.cont) {   // контейнер: без окон, с рёбрами, иногда в два яруса
+        const ch = b.hgt > 0.5 ? 52 : 26, c = b.wall, ins = 4;
+        const cx0 = x0 + ins, cx1 = x1 - ins, cz0 = z0 + ins, cz1 = z1 - ins;
+        for (let k = 0; k < (ch > 30 ? 2 : 1); k++) {
+          const y0 = k * 26, col = k ? shade(c, 0.12) : c;
+          rbox(cx0, cz0, cx1, cz1, y0, y0 + 25, col, shade(col, -0.12));
+          for (let r = 1; r < 8; r++) { const xx = lerp(cx0, cx1, r / 8); rbox(xx - 0.6, cz0 - 0.5, xx + 0.6, cz1 + 0.5, y0 + 1, y0 + 24, shade(col, -0.25)); }
+        }
+        this.bInfo.push({ b, x0, z0, x1, z1, h: ch });
+        continue;
+      }
       const h = this.bHeight(b), fl = (h - 5) / this.floorH;
       const wc = shade(b.wall, 0.38 + (b.d === 4 ? 0.1 : 0));
       const ux = (x1 - x0) / this.bay, uz = (z1 - z0) / this.bay;
@@ -484,7 +503,25 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
   // ---------- фонтаны, фонари, зонтики на пляже ----------
   buildProps() {
     const parts = [];
+    const B = (x, y, z, sx, sy, sz, color, ry = 0) => parts.push({ geo: GEO.box, m: M4(x, y, z, 0, ry, 0, sx, sy, sz), color });
     for (const d of World.decor) {
+      if (d.type === 'crane') {   // портовый кран: ноги на берегу, стрела над морем
+        for (const [ox, oz] of [[-14, -14], [14, -14], [-14, 14], [14, 14]]) B(d.x + ox, 55, d.y + oz, 4, 110, 4, '#f0b419');
+        B(d.x, 108, d.y, 34, 6, 34, '#f0b419');
+        B(d.x + 18, 122, d.y, 200, 7, 8, '#e0a010');
+        B(d.x - 30, 118, d.y, 22, 16, 18, '#555b60');
+        B(d.x - 8, 128, d.y, 12, 14, 12, '#d84a2a');
+        B(d.x + 95, 95, d.y, 1.2, 50, 1.2, '#222');
+        B(d.x + 95, 68, d.y, 16, 4, 10, '#333');
+        continue;
+      }
+      if (d.type === 'lighthouse') {   // маяк в красно-белую полоску
+        for (let k = 0; k < 6; k++) parts.push({ geo: GEO.cyl, m: M4(d.x + 20, 12 + k * 22, d.y, 0, 0, 0, 15 - k * 1.2, 22, 15 - k * 1.2), color: k % 2 ? '#ffffff' : '#d83030' });
+        parts.push({ geo: GEO.cyl, m: M4(d.x + 20, 146, d.y, 0, 0, 0, 10, 12, 10), color: '#fff6b0' });
+        parts.push({ geo: GEO.cone, m: M4(d.x + 20, 160, d.y, 0, 0, 0, 12, 14, 12), color: '#d83030' });
+        this.lighthouse = { x: d.x + 20, y: d.y };
+        continue;
+      }
       parts.push({ geo: GEO.cyl, m: M4(d.x, 3, d.y, 0, 0, 0, 25, 6, 25), color: '#c9c6bb' });
       parts.push({ geo: GEO.cyl, m: M4(d.x, 5.2, d.y, 0, 0, 0, 20.5, 2, 20.5), color: '#4a9be0' });
       parts.push({ geo: GEO.cyl, m: M4(d.x, 10, d.y, 0, 0, 0, 3, 14, 3), color: '#c9c6bb' });
@@ -511,6 +548,40 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       const x = (tx + 0.5) * T, z = (ty + 0.5) * T;
       parts.push({ geo: GEO.cylLo, m: M4(x, 12, z, 0, 0, 0, 0.9, 24, 0.9), color: '#eeeeee' });
       parts.push({ geo: GEO.cone, m: M4(x, 26, z, 0, 0, 0, 17, 7, 17), color: hash2(ty, tx) < 0.5 ? '#ff6fa8' : '#3fc8ff' });
+    }
+    // Мясокомбинат: гигантская сосиска, корона и трубы
+    const fb = World.places.factory && this.bInfo.find(o => o.b === World.places.factory.b);
+    if (fb) {
+      const cx = (fb.x0 + fb.x1) / 2, cz = (fb.z0 + fb.z1) / 2, top = fb.h, len = Math.min(fb.x1 - fb.x0, 230) * 0.8;
+      for (const [ox, oz] of [[-0.3, 0], [0.3, 0]]) parts.push({ geo: GEO.cylLo, m: M4(cx + ox * len, top + 14, cz + oz, 0, 0, 0, 3, 28, 3), color: '#555' });
+      parts.push({ geo: GEO.cyl, m: M4(cx, top + 42, cz, 0, 0, Math.PI / 2, 17, len, 17), color: '#c8553a' });
+      parts.push({ geo: GEO.sph, m: M4(cx - len / 2, top + 42, cz, 0, 0, 0, 17, 17, 17), color: '#c8553a' });
+      parts.push({ geo: GEO.sph, m: M4(cx + len / 2, top + 42, cz, 0, 0, 0, 17, 17, 17), color: '#c8553a' });
+      parts.push({ geo: GEO.box, m: M4(cx - len / 2 - 15, top + 42, cz, 0, 0, 0, 8, 4, 4), color: '#e8d8a0' });
+      parts.push({ geo: GEO.box, m: M4(cx + len / 2 + 15, top + 42, cz, 0, 0, 0, 8, 4, 4), color: '#e8d8a0' });
+      parts.push({ geo: GEO.cyl, m: M4(cx, top + 70, cz, 0, 0, 0, 16, 10, 16), color: '#ffcc33' });
+      for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; parts.push({ geo: GEO.cone, m: M4(cx + Math.cos(a) * 12, top + 82, cz + Math.sin(a) * 12, 0, 0, 0, 4.5, 14, 4.5), color: '#ffcc33' }); }
+      for (const [ox, oz] of [[0.38, 0.3], [0.42, -0.25]]) {
+        const x = lerp(fb.x0, fb.x1, ox + 0.5), z = lerp(fb.z0, fb.z1, oz + 0.5);
+        parts.push({ geo: GEO.cyl, m: M4(x, top + 45, z, 0, 0, 0, 7, 90, 7), color: '#7a7470' });
+        parts.push({ geo: GEO.cyl, m: M4(x, top + 82, z, 0, 0, 0, 7.4, 8, 7.4), color: '#c83030' });
+        (this.chimneys = this.chimneys || []).push({ x, y: z, h: top + 92 });
+      }
+    }
+    this.scene.add(new THREE.Mesh(mergeParts(parts), this.M.vcol));
+    this.buildShips();
+  },
+
+  // корабли на рейде за краем карты
+  buildShips() {
+    const M = World.N * T, parts = [], R = mulberry32(5);
+    for (let k = 0; k < 4; k++) {
+      const x = M + 420 + R() * 900, z = M * (0.15 + k * 0.23), L = 360 + R() * 200, Wd = 70;
+      parts.push({ geo: GEO.box, m: M4(x, 14, z, 0, 0, 0, Wd, 36, L), color: k % 2 ? '#2a3a5a' : '#8a2a2a' });
+      parts.push({ geo: GEO.box, m: M4(x, 33, z, 0, 0, 0, Wd - 4, 3, L - 4), color: '#9a9a9a' });
+      for (let c = 0; c < 6; c++) parts.push({ geo: GEO.box, m: M4(x + (R() - 0.5) * 20, 46, z - L / 2 + 50 + c * (L - 120) / 6, 0, 0, 0, 50, 22, 40), color: ['#c0392b', '#2e6fd1', '#1fa37a', '#e67e22', '#f0c419'][Math.floor(R() * 5)] });
+      parts.push({ geo: GEO.box, m: M4(x, 70, z + L / 2 - 40, 0, 0, 0, Wd - 10, 70, 40), color: '#eeeeee' });
+      parts.push({ geo: GEO.cyl, m: M4(x, 115, z + L / 2 - 40, 0, 0, 0, 7, 24, 7), color: '#d84a2a' });
     }
     this.scene.add(new THREE.Mesh(mergeParts(parts), this.M.vcol));
   },
@@ -850,6 +921,7 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     this.updateLights();
     this.placeMarkers();
     this.shadows.instanceMatrix.needsUpdate = true;
+    this.ambient(dt);
     if (this.waveTex) { this.waveTex.offset.x = G.time * 0.004; this.waveTex.offset.y = Math.sin(G.time * 0.3) * 0.01; }
     this.ren.render(this.scene, this.cam);
   },
@@ -887,6 +959,23 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     ren.setViewport(0, 0, W, H);
   },
 
+  // маяк крутит луч, трубы Мясокомбината дымят
+  ambient(dt) {
+    if (this.lighthouse && !this.lhBeam) {
+      const g = new THREE.ConeGeometry(70, 900, 20, 1, true).translate(0, -450, 0).rotateZ(Math.PI / 2);
+      this.lhBeam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      this.lhBeam.position.set(this.lighthouse.x, 146, this.lighthouse.y);
+      this.scene.add(this.lhBeam);
+    }
+    if (this.lhBeam) this.lhBeam.rotation.y = G.time * 0.9;
+    this.smokeT = (this.smokeT || 0) - dt;
+    if (this.chimneys && this.smokeT <= 0) {
+      this.smokeT = 0.25;
+      for (const c of this.chimneys) if (isOnScreen(c.x, c.y, 200))
+        FX.add({ type: 'smoke', x: c.x + rand(-4, 4), y: c.y + rand(-4, 4), vx: rand(8, 22), vy: rand(-6, 6), life: 0, max: rand(2.2, 3.2), size: rand(9, 13), grow: 12, c: 170, h: c.h });
+    }
+  },
+
   beginFrame() { this.markers.length = 0; this.overlays.length = 0; this.arrowAt = null; },
 
   // 2D-слой: подписи меток, частицы, пузыри реплик, полоски здоровья
@@ -900,7 +989,7 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     for (const p of G.parts) {
       if (!isOnScreen(p.x, p.y, 60)) continue;
       const k = p.life / p.max;
-      const h = p.type === 'smoke' ? 14 + k * 40 : p.type === 'fire' ? 10 + k * 14 : p.type === 'text' ? 30 + k * 26 : p.type === 'ring' ? 2 : 6;
+      const h = (p.h || 0) + (p.type === 'smoke' ? 14 + k * 40 : p.type === 'fire' ? 10 + k * 14 : p.type === 'text' ? 30 + k * 26 : p.type === 'ring' ? 2 : 6);
       const flat = p.type === 'ring' || p.type === 'debris' || p.type === 'bill';
       if (flat ? this.groundXform(g, p.x, p.y, h) : this.billboardXform(g, p.x, p.y, h)) FX.drawOne(g, p, k);
     }

@@ -19,14 +19,14 @@ const ACH = [
   { id: 'pizza', name: 'Пиццамен', desc: 'Развезти заказ пиццы', stat: 'pizza', goal: 1, reward: 300 },
   { id: 'race', name: 'Гонщик', desc: 'Выиграть 3 гонки', stat: 'races', goal: 3, reward: 800 },
   { id: 'hj', name: 'Хрю-Прыгун', desc: 'Пройти уровень «Хрю-Прыг»', stat: 'arcade', goal: 1, reward: 300 },
-  { id: 'story', name: 'Сам себе Бекон', desc: 'Пройти сюжет Дяди Бекона', stat: 'story', goal: 6, reward: 2000 },
+  { id: 'story', name: 'Долой Короля!', desc: 'Пройти сюжет Порт-Окорока', stat: 'story', goal: 8, reward: 3000 },
   { id: 'speed', name: 'Ракета', desc: 'Разогнаться до 200 км/ч', stat: 'topspeed', goal: 200, reward: 400 },
   { id: 'drift', name: 'Король дрифта', desc: 'Дрифтовать 4 секунды подряд', stat: 'drift', goal: 4, reward: 400 },
   { id: 'garage', name: 'Домовладелец', desc: 'Купить свой гараж', stat: 'garages', goal: 1, reward: 300 },
   { id: 'collector', name: 'Коллекционер', desc: 'Заполнить все 4 места в гараже', stat: 'garagefull', goal: 4, reward: 1000 },
   { id: 'online', name: 'Компанейский', desc: 'Сыграть в одной комнате с другом', stat: 'online', goal: 1, reward: 200 },
   { id: 'gift', name: 'Щедрый', desc: 'Перевести деньги другому игроку', stat: 'gifts', goal: 1, reward: 200 },
-  { id: 'rich', name: 'Главный Боров', desc: `Накопить ${fmtMoney(50000)}`, stat: 'money', goal: 50000, reward: 5000 },
+  { id: 'rich', name: 'Хозяин Порта', desc: `Накопить ${fmtMoney(75000)}`, stat: 'money', goal: 75000, reward: 7500 },
 ];
 
 const Ach = {

@@ -280,7 +280,7 @@ function isOnScreen(x, y, m) {
 // ---------- Игра ----------
 const Game = {
   init() {
-    World.gen(20251127);
+    World.gen(20261201);
     Save.load();
     const b = World.places.bacon || { x: World.N * T / 2, y: World.N * T / 2 };
     const s = World.nearestTile(b.x, b.y, [TL.WALK]);
@@ -331,9 +331,9 @@ const Game = {
     if (d) {
       HUD.big('ЗАГРУЖЕНО', Save.describe(d), '#9dff8a', 2.5);
     } else {
-      HUD.big('$winAuto II', 'Свинополис теперь в 3D!', '#ff8fc0', 3);
-      HUD.say(`Дядя Бекон ждёт тебя у гаража — розовая метка «Б». Подойди и жми ${Touch.on ? 'OK' : 'Enter'}.`, '#ff8fc0', 7);
-      setTimeout(() => Phone.sms('Дядя Бекон', 'Заходи в гараж, есть работа. Или просто позвони мне — T или кнопка 📱.'), 2500);
+      HUD.big('$winAuto II', TXT.welcome, '#ff8fc0', 3);
+      HUD.say(TXT.hint(Touch.on ? 'OK' : 'Enter'), '#ff8fc0', 7);
+      setTimeout(() => Phone.sms(TXT.boss, TXT.firstSms), 2500);
     }
     if (d && Missions.storyIdx >= STORY.length) HUD.say(`Цель: заработай ${fmtMoney(GOAL_MONEY)}!`, '#ffd54a', 5);
     Save.save();
@@ -403,7 +403,7 @@ const Game = {
     if (G.over) return;
     const fine = Math.min(P.money, 150);
     G.over = { type: 'wasted', t: 3.5, fine, reason };
-    Dodo.news(pick(['Свинку в золотой шляпе увезли в больницу. Врачи: «Жить будет, хрюкать — тоже».', 'ДТП в Свинополисе: пострадала свинка в золотой шляпе. Пятачок пришьют обратно.']), true);
+    Dodo.news(pick(['Свинку в золотой шляпе увезли в больницу. Врачи: «Жить будет, хрюкать — тоже».', 'ДТП в Порт-Окороке: пострадала свинка в золотой шляпе. Пятачок пришьют обратно.']), true);
     P.money -= fine;
     Missions.fail('Ты хрюкнулся');
     Sfx.jingle(false);
@@ -772,11 +772,11 @@ function drawOver(g) {
 function drawWin(g) {
   g.fillStyle = 'rgba(30,10,20,0.8)'; g.fillRect(0, 0, W, H);
   HUD.pigFace(g, W / 2, H * 0.22, 1.2);
-  logo(g, W / 2, H * 0.42, 80);
-  g.textAlign = 'center'; g.font = `34px ${FONT}`;
-  outlined(g, 'ТЫ — ГЛАВНЫЙ БОРОВ СВИНОПОЛИСА!', W / 2, H * 0.56, '#ffd54a', '#000', 7);
+  logo(g, W / 2, H * 0.42, 70);
+  g.textAlign = 'center'; g.font = `${clamp(W / 28, 18, 34)}px ${FONT}`;
+  outlined(g, TXT.win, W / 2, H * 0.56, '#ffd54a', '#000', 7);
   g.font = `20px ${FONT}`;
-  outlined(g, `Заработано ${fmtMoney(P.money)}. Город у твоих копытец.`, W / 2, H * 0.63, '#fff', '#000', 5);
+  outlined(g, TXT.winSub(fmtMoney(P.money)), W / 2, H * 0.63, '#fff', '#000', 5);
   outlined(g, (Touch.on ? 'Коснись' : 'Enter') + ' — продолжить хулиганить', W / 2, H * 0.72, '#ff8fc0', '#000', 5);
 }
 

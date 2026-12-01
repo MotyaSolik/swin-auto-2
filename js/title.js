@@ -113,16 +113,7 @@ function drawSplash(g) {
 }
 
 // ---------- Главное меню ----------
-const NEWS = [
-  'Свинополис перешёл в третье измерение. Свинки в шоке: «У меня появилась спина!»',
-  'ППС закупила новые патрульные машины. Старые угнали.',
-  'Дядя Бекон снова ищет надёжного поросёнка. Ненадёжных тоже рассмотрит.',
-  'В Грязных Лужах прошёл фестиваль грязи. Победила грязь.',
-  'Учёные доказали: хрюкать полезно. Мэр хрюкнул на пресс-конференции.',
-  'Хрю-Ствол объявил скидку на рогатки. ППС объявила скидку на штрафы.',
-  'Фаршрари 488 признана самой быстрой машиной. Её никто не видел — слишком быстрая.',
-  'Пиццерия «Хрю-Хрю» ищет курьера, который довезёт пиццу целой.',
-];
+const NEWS = TXT.menuNews;
 
 const Title = {
   menu: 'main', sel: 0, t: 0, enterT: 0, scroll: 0, newsX: 0, achPage: 0,
@@ -164,7 +155,7 @@ const Title = {
     }
     const it = [];
     if (auto) it.push({ id: 'cont', icon: '▶', label: 'Продолжить', sub: Save.describe(auto), accent: true, act: () => Game.start(auto) });
-    it.push({ id: 'new', icon: '🐷', label: 'Новая игра', sub: 'Свинополис ждёт нового Борова', act: () => { if (auto) this.go('confirm'); else Game.start(null); } });
+    it.push({ id: 'new', icon: '🐷', label: 'Новая игра', sub: 'Порт-Окорок и Колбасный Король', act: () => { if (auto) this.go('confirm'); else Game.start(null); } });
     if (SLOTS.some(s => s !== 'auto' && Save.read(s))) it.push({ id: 'load', icon: '📂', label: 'Загрузить', sub: 'Слоты сохранений', act: () => this.go('load') });
     it.push({ id: 'settings', icon: '⚙️', label: 'Настройки', sub: 'Звук, графика, камера, управление', act: () => this.go('settings') });
     it.push({ id: 'ach', icon: '🏆', label: 'Достижения', sub: this.achLine(auto), act: () => this.go('ach') });
@@ -232,7 +223,7 @@ const Title = {
     // логотип
     logo(g, L.pad + 4, L.logoY, L.logoS, 'left');
     g.textAlign = 'left'; g.font = `${Math.max(12, L.logoS * 0.24)}px ${FONT}`;
-    const sub = { main: 'Свинополис. Теперь в 3D. Угоняй. Хрюкай. Богатей.', load: 'ЗАГРУЗИТЬ ИГРУ', confirm: 'НАЧАТЬ ЗАНОВО?', settings: 'НАСТРОЙКИ', ach: 'ДОСТИЖЕНИЯ', about: 'ОБ ИГРЕ' }[this.menu];
+    const sub = { main: 'Порт-Окорок. Колбасный Король. Теперь в 3D.', load: 'ЗАГРУЗИТЬ ИГРУ', confirm: 'НАЧАТЬ ЗАНОВО?', settings: 'НАСТРОЙКИ', ach: 'ДОСТИЖЕНИЯ', about: 'ОБ ИГРЕ' }[this.menu];
     outlined(g, sub, L.pad + 6, L.logoY + L.logoS * 0.95, this.menu === 'main' ? '#ffe7a3' : '#ff8fc0', '#000', 5);
     // карточки
     R.forEach((b, i) => this.card(g, b, i === this.sel, L));
@@ -317,15 +308,15 @@ const Title = {
       h = Math.min(ph, 170 * s);
       const y = box(h) + 34 * s;
       head('Твой Свин', y, '#ffd54a');
-      line(`💰 ${fmtMoney(auto.money || 0)}   ·   📍 ${auto.district || 'Свинополис'}`, y + 28 * s);
+      line(`💰 ${fmtMoney(auto.money || 0)}   ·   📍 ${auto.district || TXT.city}`, y + 28 * s);
       bar(y + 58 * s, (auto.story || 0) / STORY.length, '#ff6fa8', `Сюжет: ${Math.min(auto.story || 0, STORY.length)}/${STORY.length}`);
-      bar(y + 96 * s, (auto.money || 0) / GOAL_MONEY, '#ffd54a', `До Главного Борова: ${fmtMoney(GOAL_MONEY)}`);
+      bar(y + 96 * s, (auto.money || 0) / GOAL_MONEY, '#ffd54a', `До Хозяина Порта: ${fmtMoney(GOAL_MONEY)}`);
     } else if (id === 'new' || id === 'confirm') {
       h = Math.min(ph, 150 * s);
       const y = box(h) + 34 * s;
-      head('Добро пожаловать в Свинополис', y);
-      line('Дядя Бекон ждёт у гаража. Угоняй тачки, бегай от ППС', y + 28 * s);
-      line('и стань Главным Боровом. Теперь — в настоящем 3D!', y + 50 * s);
+      head('Добро пожаловать в Порт-Окорок', y);
+      line('Колбасный Король хочет пустить город на сосиски.', y + 28 * s);
+      line('Помоги тёте Ветчине его свергнуть. В 3D!', y + 50 * s);
       line(Touch.on ? 'Руль и педали на экране, КАМ — сменить камеру' : 'WASD — ехать · E — сесть · V — камера · T — телефон', y + 80 * s, '#ffd54a', 13);
     } else if (id === 'settings') {
       h = Math.min(ph, 120 * s);
@@ -395,7 +386,7 @@ const Title = {
     g.textAlign = 'left'; let y = y0 + 34 * s;
     const P_ = (t, col, fs) => { g.font = `${Math.round(fs * s + 3)}px ${FONT}`; for (const l of wrapText(g, t, tw)) { g.fillStyle = col; g.fillText(l, tx, y); y += fs * s + 8; } y += 6 * s; };
     P_('$winAuto II', '#ff8fc0', 22);
-    P_('Вторая часть криминальной саги про Свинополис — теперь в 3D.', '#eee', 13);
+    P_('Вторая часть саги: Главный Боров из Свинополиса против Колбасного Короля в Порт-Окороке.', '#eee', 13);
     P_('Разработка: ' + STUDIO, '#ffd54a', 13);
     P_('Главный тестер: Саня', '#ffd54a', 13);
     P_('Все свинки вымышлены. Ни одна свинка не пострадала (почти).', '#a99', 11);

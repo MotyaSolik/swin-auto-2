@@ -1,6 +1,6 @@
 'use strict';
 // ---------- Миссии и подработки ----------
-const GOAL_MONEY = 50000;
+const GOAL_MONEY = 75000;
 const near = (p, r) => { const o = playerPos(); return !!p && d2(o.x, o.y, p.x, p.y) < r * r; };
 const inCarNear = (p, r, maxSp = 1e9) => !!P.car && near(p, r) && P.car.speed < maxSp;
 const PL = id => World.places[id];
@@ -46,74 +46,96 @@ function raceRoute(sx, sy, n) {
   return pts;
 }
 
-// ---------- Сюжет ----------
+// ---------- Сюжет: Порт-Окорок и Колбасный Король ----------
+const S_ = TXT.s;
+const raceSteps = (start, txt) => [
+  { text: txt, target: () => start(), check: () => inCarNear(start(), 90) },
+  { text: m => `Чекпоинт ${m.data.ci + 1} / ${m.data.cps.length}`, cp: true,
+    start(m) { let d = 0, px = start().x, py = start().y; for (const c of m.data.cps) { d += dist(px, py, c.x, c.y); px = c.x; py = c.y; } m.timeLeft = d / 250 + 20; HUD.big('СТАРТ!', 'Жёлтый — сейчас, голубой — следующий', '#3fc8ff', 2.2); Sfx.jingle(true); },
+    target: m => m.data.cps[m.data.ci], next: m => m.data.cps[m.data.ci + 1], check: m => raceCheck(m) },
+];
+const nearestOk = list => { const o = playerPos(); let b = null, bd = 1e18; for (const c of list) if (c.state === 'ok') { const d = d2(c.x, c.y, o.x, o.y); if (d < bd) { bd = d; b = c; } } return b; };
+const ST = TXT.story;
 const STORY = [
   {
-    title: 'Первая тачка', reward: 500,
-    brief: 'Ну здравствуй, поросёнок. Говорят, ты шустрый. Проверим.\nМне нужна тачка — любая, хоть корыто на колёсах. Подойди к машине, жми E, выкинь водилу — и пригони её ко мне в гараж. Только не поцарапай... сильно.',
+    title: ST[0].title, reward: 600, brief: ST[0].brief,
     steps: [
-      { text: 'Угони любую машину (подойди и жми E)', check: () => !!P.car },
-      { text: () => P.car ? 'Пригони тачку в гараж Бекона' : 'Сядь в машину!', target: () => P.car ? PL('bacon') : null, check: () => inCarNear(PL('bacon'), 75, 160) },
+      { text: S_.pier, target: () => PL('pier'), check: () => near(PL('pier'), 80), done() { HUD.say(S_.got, '#ffd54a', 3); Sfx.cash(); } },
+      { text: S_.back, target: () => PL('bacon'), check: () => near(PL('bacon'), 80) },
     ],
-    done() { const c = P.car; Game.exitCar(true); removeCar(c); HUD.say('Бекон: «Неплохо, поросёнок. Держи на корм.»', '#ff8fc0', 3.5); },
+    done() { if (P.car) { const c = P.car; c.vx *= 0.2; c.vy *= 0.2; } HUD.say(S_.done1, '#ff8fc0', 4); },
   },
   {
-    title: 'Трюфельный фургон', reward: 1500, time: 260,
-    brief: 'Эти клыкастые из банды «Кабаны» увели мой фургон с трюфелями. Зелёный такой Бекон-Фургон, катается по городу как ни в чём не бывало.\nВерни его. Водителя можно... вежливо попросить выйти.',
-    start(m) { m.data.van = spawnMissionCar('van', '#3f8f3a'); },
-    steps: [
-      { text: 'Найди и угони зелёный фургон «Кабанов»', target: m => m.data.van, check: m => P.car === m.data.van,
-        done() { Police.crime(0, 1); HUD.say('Кабаны настучали в ППС! Гони в гараж — там не найдут.', '#ff6b6b', 3); } },
-      { text: m => P.car === m.data.van ? 'Пригони фургон в гараж Бекона' : 'Вернись в фургон!',
-        target: m => P.car === m.data.van ? PL('bacon') : m.data.van,
-        check: m => P.car === m.data.van && near(PL('bacon'), 90) },
-    ],
-    failIf: m => (!m.data.van || m.data.van.state !== 'ok' || m.data.van.dead) ? 'Фургон уничтожен! Трюфели превратились в чипсы.' : null,
-    done(m) { Game.exitCar(true); removeCar(m.data.van); Police.clearWanted(); HUD.say('Бекон закрыл ворота — ППС потеряла след. «Мои трюфельки! Иди сюда, обниму... нет, не надо.»', '#ff8fc0', 4.5); },
-    cleanup(m) { if (m.data.van) m.data.van.mission = false; },
-  },
-  {
-    title: 'Знакомство с ППС', reward: 2500,
-    brief: 'Патрульно-Поросячья Служба совсем распоясалась. Надо показать им, кто в хлеву хозяин.\nНабери ТРИ звезды розыска, а потом оторвись от погони.\nПодсказка: «Хрю-Покраска» перекрашивает тачку — и копы тебя не узнают.',
-    steps: [
-      { text: () => `Набери 3 звезды розыска (сейчас: ${Police.stars()})`, check: () => Police.stars() >= 3 },
-      { text: 'Оторвись от ППС!', target: () => nearestPaint(), check: () => Police.wanted < 1 },
-    ],
-  },
-  {
-    title: 'Грязные колёса', reward: 3000,
-    brief: 'Мой племянник Шкварка поспорил на МОИ деньги, что ты проедешь трассу быстрее всех.\nСадись в тачку пошустрее, езжай к старту гонки и проходи чекпоинты. Не подведи племянника. И деньги.',
-    start(m) { m.data.cps = raceRoute(PL('race').x, PL('race').y, 8); m.data.ci = 0; },
-    steps: [
-      { text: () => P.car ? 'Езжай на старт гонки' : 'Угони машину и езжай на старт', target: () => PL('race'), check: () => inCarNear(PL('race'), 90) },
-      { text: m => `Чекпоинт ${m.data.ci + 1} / ${m.data.cps.length}`, cp: true,
-        start(m) { let d = 0, px = PL('race').x, py = PL('race').y; for (const c of m.data.cps) { d += dist(px, py, c.x, c.y); px = c.x; py = c.y; } m.timeLeft = d / 250 + 20; HUD.big('СТАРТ!', 'Жёлтый — сейчас, голубой — следующий', '#3fc8ff', 2.2); Sfx.jingle(true); },
-        target: m => m.data.cps[m.data.ci], next: m => m.data.cps[m.data.ci + 1], check: m => raceCheck(m) },
-    ],
-  },
-  {
-    title: 'Кабаний налёт', reward: 5000, time: 300,
-    brief: 'Кабаны обнаглели: три их тачки «Кабан GT» колесят по моему району.\nРазбей их в хлам. Таран — лучший аргумент. Если твоя тачка задымится — меняй на новую, их в городе полно.',
-    start(m) { m.data.g = [0, 1, 2].map(() => spawnMissionCar('gang', '#2f6b2f', 900, 2200)).filter(Boolean); },
-    steps: [
-      { text: m => `Уничтожь тачки «Кабанов»: ${m.data.g.filter(c => c.state !== 'ok').length} / ${m.data.g.length}`,
-        target: m => { const o = playerPos(); let b = null, bd = 1e18; for (const c of m.data.g) if (c.state === 'ok') { const d = d2(c.x, c.y, o.x, o.y); if (d < bd) { bd = d; b = c; } } return b; },
-        check: m => m.data.g.every(c => c.state !== 'ok') },
-    ],
+    title: ST[1].title, reward: 1500, time: 300, brief: ST[1].brief,
+    start(m) { m.data.g = [0, 1].map(() => spawnMissionCar('sausage', null, 900, 2000)).filter(Boolean); },
+    steps: [{ text: m => S_.sausage(m.data.g.filter(c => c.state !== 'ok').length), target: m => nearestOk(m.data.g), check: m => m.data.g.every(c => c.state !== 'ok') }],
     cleanup(m) { for (const c of m.data.g) c.mission = false; },
   },
   {
-    title: 'Большая копилка', reward: 15000,
-    brief: 'Последнее дело, сынок. Свинский Банк.\nПодъезжаешь, стоишь, пока мои ребята грузят мешки, и валишь. ППС будет злая, как кабан с похмелья. Оторвись от неё и привези бабки в гараж.',
+    title: ST[2].title, reward: 2000, brief: ST[2].brief,
     steps: [
-      { text: 'Подъезжай к Свинскому Банку', target: () => PL('bank'), check: () => near(PL('bank'), 90) },
-      { text: m => near(PL('bank'), 130) ? `Грузим мешки... ${Math.ceil(9 - (m.data.load || 0))} с` : 'Вернись к банку!', target: () => PL('bank'),
-        check: (m, dt) => { if (near(PL('bank'), 130)) m.data.load = (m.data.load || 0) + dt; return m.data.load >= 9; },
-        done() { Police.crime(0, 3); HUD.big('ТРЕВОГА!', 'Ограбление банка!', '#ff4040', 2); } },
-      { text: 'Оторвись от ППС!', target: () => nearestPaint(), check: () => Police.wanted < 1 },
-      { text: 'Привези бабки в гараж Бекона', target: () => PL('bacon'), check: () => near(PL('bacon'), 80) },
+      { text: () => S_.stars2(Police.stars()), check: () => Police.stars() >= 2 },
+      { text: S_.lure, target: () => PL('factory'), check: () => Police.stars() >= 1 && near(PL('factory'), 110), done() { HUD.say(S_.lured, '#ffd54a', 3.5); Police.crime(0, 1); } },
+      { text: S_.escape, target: () => nearestPaint(), check: () => Police.wanted < 1 },
     ],
-    done() { HUD.say('Бекон: «Ну всё, поросёнок, ты вырос. Теперь ты сам себе Бекон!»', '#ff8fc0', 4); },
+  },
+  {
+    title: ST[3].title, reward: 2500, time: 280, brief: ST[3].brief,
+    start(m) {
+      const f = PL('factory'), r = World.nearestTile(f.x, f.y, [TL.ROAD]);
+      const c = new Car('truck', r.x, r.y, 0, '#a83232'); c.parked = true; c.mission = true; G.cars.push(c); m.data.truck = c;
+    },
+    steps: [
+      { text: S_.truck, target: m => m.data.truck, check: m => P.car === m.data.truck, done() { Police.crime(0, 2); HUD.say(S_.truckAlarm, '#ff6b6b', 3); } },
+      { text: m => P.car === m.data.truck ? S_.truckBack : S_.truckIn, target: m => P.car === m.data.truck ? PL('bacon') : m.data.truck,
+        check: m => P.car === m.data.truck && near(PL('bacon'), 95) },
+    ],
+    failIf: m => (!m.data.truck || m.data.truck.state !== 'ok' || m.data.truck.dead) ? S_.truckLost : null,
+    done(m) { Game.exitCar(true); removeCar(m.data.truck); Police.clearWanted(); HUD.say(S_.vanDone, '#ff8fc0', 4); },
+    cleanup(m) { if (m.data.truck) m.data.truck.mission = false; },
+  },
+  {
+    title: ST[4].title, reward: 3000, brief: ST[4].brief,
+    start(m) {
+      const o = playerPos(); m.data.pts = []; let px = o.x, py = o.y;
+      for (let k = 0; k < 3; k++) { const p = World.randomRoadPoint(px, py, 700, 1600); m.data.pts.push(p); px = p.x; py = p.y; }
+      m.data.i = 0; m.data.t = 0;
+    },
+    steps: [{
+      text: m => near(m.data.pts[m.data.i], 100) ? S_.hacking(Math.ceil(4 - m.data.t)) : S_.hack(m.data.i + 1, 3),
+      target: m => m.data.pts[m.data.i],
+      check: (m, dt) => {
+        if (!near(m.data.pts[m.data.i], 100)) return false;
+        m.data.t += dt;
+        if (m.data.t < 4) return false;
+        HUD.say(S_.hackOk[m.data.i], '#7fd4ff', 3); Sfx.cash(); m.data.t = 0; m.data.i++;
+        if (m.data.i === 2) Police.crime(0, 1);
+        return m.data.i >= 3;
+      },
+    }],
+  },
+  {
+    title: ST[5].title, reward: 3500, brief: ST[5].brief,
+    start(m) { m.data.cps = raceRoute(PL('race').x, PL('race').y, 8); m.data.ci = 0; },
+    steps: raceSteps(() => PL('race'), S_.race),
+  },
+  {
+    title: ST[6].title, reward: 6000, time: 320, brief: ST[6].brief,
+    start(m) { m.data.g = [0, 1, 2].map(() => spawnMissionCar('gang', '#2f6b2f', 900, 2200)).filter(Boolean); },
+    steps: [{ text: m => S_.guards(m.data.g.filter(c => c.state !== 'ok').length), target: m => nearestOk(m.data.g), check: m => m.data.g.every(c => c.state !== 'ok') }],
+    cleanup(m) { for (const c of m.data.g) c.mission = false; },
+  },
+  {
+    title: ST[7].title, reward: 20000, brief: ST[7].brief,
+    steps: [
+      { text: S_.gate, target: () => PL('factory'), check: () => near(PL('factory'), 100) },
+      { text: m => near(PL('factory'), 140) ? S_.steal(Math.ceil(10 - (m.data.load || 0))) : S_.gateBack, target: () => PL('factory'),
+        check: (m, dt) => { if (near(PL('factory'), 140)) m.data.load = (m.data.load || 0) + dt; return m.data.load >= 10; },
+        done() { Police.crime(0, 3); HUD.big(S_.alarm, S_.alarmSub, '#ff4040', 2.2); } },
+      { text: S_.escape, target: () => nearestPaint(), check: () => Police.wanted < 1 },
+      { text: S_.crown, target: () => PL('bacon'), check: () => near(PL('bacon'), 80) },
+    ],
+    done() { HUD.say(S_.final, '#ff8fc0', 5); },
   },
 ];
 
@@ -160,8 +182,8 @@ function taxiJob(n = 1) {
 
 function pizzaJob() {
   return {
-    title: 'Пицца «Хрю-Хрю»', side: 'pizza', reward: 0, time: 150,
-    brief: 'Три горячие пиццы с желудями! Развези по адресам, пока не остыли. Можно пешком, но на колёсах быстрее.',
+    title: TXT.foodName, side: 'pizza', reward: 0, time: 150,
+    brief: TXT.foodBrief,
     start(m) {
       const o = playerPos(); m.data.d = [];
       let px = o.x, py = o.y;
@@ -169,13 +191,13 @@ function pizzaJob() {
       m.data.i = 0;
     },
     steps: [{
-      text: m => `Доставь пиццу ${m.data.i + 1}/3: ${World.streetName(m.data.d[m.data.i].x, m.data.d[m.data.i].y)}`,
+      text: m => `Доставь шаурму ${m.data.i + 1}/3: ${World.streetName(m.data.d[m.data.i].x, m.data.d[m.data.i].y)}`,
       target: m => m.data.d[m.data.i],
       check: m => {
         if (near(m.data.d[m.data.i], 70)) {
           const tip = randi(150, 350); P.money += tip; m.data.earn = (m.data.earn || 0) + tip;
           FX.text(m.data.d[m.data.i].x, m.data.d[m.data.i].y, '+' + fmtMoney(tip)); Sfx.cash();
-          HUD.say(pick(['Клиент: «Спасибо! А где кетчуп?»', 'Клиент: «Холодная!.. Шучу, держи чаевые.»', 'Клиент: «Хрю-хрю, вкуснятина!»']), '#ff9a4a', 2.5);
+          HUD.say(pick(TXT.foodClients), '#ff9a4a', 2.5);
           m.data.i++;
           return m.data.i >= 3;
         }
@@ -188,10 +210,10 @@ function pizzaJob() {
 
 function raceJob() {
   return {
-    title: 'Гонка «Грязные колёса»', side: 'race', reward: 1200,
-    brief: 'Восемь чекпоинтов, таймер тикает. Успеешь — получишь $1 200. Нужна машина.',
+    title: TXT.raceName, side: 'race', reward: 1500,
+    brief: TXT.raceBrief,
     start(m) { m.data.cps = raceRoute(PL('race').x, PL('race').y, 8); m.data.ci = 0; },
-    steps: STORY[3].steps,
+    steps: STORY[5].steps,
   };
 }
 
@@ -211,10 +233,10 @@ function arcadeJob() {
 
 // ---------- Менеджер миссий ----------
 const GIVERS = [
-  { id: 'bacon', kind: 'story', name: 'Дядя Бекон', color: '#ff4fa0', letter: 'Б' },
-  { id: 'taxi', kind: 'taxi', name: 'Таксопарк «Пятак»', color: '#ffd23f', letter: 'Т' },
-  { id: 'pizza', kind: 'pizza', name: 'Пиццерия «Хрю-Хрю»', color: '#ff7a1a', letter: 'П' },
-  { id: 'race', kind: 'race', name: 'Гонки «Грязные колёса»', color: '#3fc8ff', letter: 'Г' },
+  { id: 'bacon', kind: 'story', name: TXT.boss, color: '#ff4fa0', letter: 'В' },
+  { id: 'taxi', kind: 'taxi', name: TXT.taxiName, color: '#ffd23f', letter: 'Т' },
+  { id: 'pizza', kind: 'pizza', name: TXT.foodName, color: '#ff7a1a', letter: 'Ш' },
+  { id: 'race', kind: 'race', name: TXT.raceName, color: '#3fc8ff', letter: 'Д' },
   { id: 'arcade', kind: 'arcade', name: 'Игротека «Пятачок»', color: '#a46bff', letter: 'И' },
 ];
 const SERVICES = [
@@ -291,19 +313,16 @@ const Missions = {
     P.money += pay; G.stats.missions++;
     if (def.side === 'taxi') Ach.add('taxi');
     if (def.side === 'pizza') Ach.add('pizza');
-    if (def.side === 'race' || def.title === 'Грязные колёса') Ach.add('races');
+    if (def.side === 'race' || def.title === ST[5].title) Ach.add('races');
     HUD.big(def.side ? 'ГОТОВО!' : 'МИССИЯ ВЫПОЛНЕНА!', pay ? '+' + fmtMoney(pay) : '', '#7CFF6B', 3);
     Sfx.jingle(true); Sfx.cash();
     if (!def.side) {
       this.storyIdx++; Ach.set('story', this.storyIdx);
-      Dodo.news([null, 'У гаража Дяди Бекона замечена угнанная машина. Бекон: «Это подарок от племянника».', 'Банда «Кабанов» лишилась фургона с трюфелями. Кабаны в ярости, трюфели — в неизвестности.',
-        'ППС: «Неизвестная свинка дразнила патрули и скрылась». Начальник ППС обещает разобраться.', 'Нелегальная гонка «Грязные колёса» парализовала город. Победитель неизвестен, грязь — повсюду.',
-        'Разборка у Промзоны «Сало»: машины банды «Кабанов» горят. Кабаны обещают отомстить.', '⚡ ОГРАБЛЕН СВИНСКИЙ БАНК! Похищено $15 000. Подозревается свинка в золотой шляпе.'][this.storyIdx] || 'Дядя Бекон снова в деле? Источники сообщают о странной активности у гаража.', true);
-      if (this.storyIdx >= STORY.length) setTimeout(() => HUD.say(`Цель: заработай ${fmtMoney(GOAL_MONEY)} и стань Главным Боровом Свинополиса!`, '#ffd54a', 6), 4200);
-      const tips = ['Есть новое дело. Позвони, когда будешь готов.', 'Пора проучить ППС. Звони — расскажу.', 'Племянник Шкварка ждёт гонку. Звякни мне.',
-        'Кабаны снова наглеют. Есть работа.', 'Последнее дело, сынок. Большое. Звони.'];
+      Dodo.news(TXT.storyNews[this.storyIdx] || 'Тётя Ветчина снова в деле? У закусочной странная активность.', true);
+      if (this.storyIdx >= STORY.length) setTimeout(() => HUD.say(TXT.freeGoal(fmtMoney(GOAL_MONEY)), '#ffd54a', 6), 4200);
+      const tips = TXT.tips;
       const tip = tips[this.storyIdx - 1];
-      if (tip) setTimeout(() => Phone.sms('Дядя Бекон', tip), 6000);
+      if (tip) setTimeout(() => Phone.sms(TXT.boss, tip), 6000);
     }
     if (def.chain) { this.nextDef = def.chain(); this.nextT = 2.5; HUD.say('Следующий клиент через пару секунд... (Backspace — закончить смену)', '#ffd23f', 3); }
     Save.save();
@@ -333,16 +352,16 @@ const Missions = {
     if (gv.kind === 'story') {
       if (this.storyIdx < STORY.length) {
         const def = STORY[this.storyIdx];
-        Game.dialog('Дядя Бекон', `Миссия ${this.storyIdx + 1}/${STORY.length}: «${def.title}»`, def.brief, `Награда: ${fmtMoney(def.reward)}`, () => this.start(def));
+        Game.dialog(TXT.boss, `Миссия ${this.storyIdx + 1}/${STORY.length}: «${def.title}»`, def.brief, `Награда: ${fmtMoney(def.reward)}`, () => this.start(def));
       } else {
-        Game.dialog('Дядя Бекон', 'Свободный хряк', `У меня для тебя больше нет работы, поросёнок. Ты теперь сам себе Бекон.\nЗаработай ${fmtMoney(GOAL_MONEY)} на подработках и стань Главным Боровом Свинополиса! Таксуй, развози пиццу, гоняй, сдавай тачки на утиль.`, null, null);
+        Game.dialog(TXT.boss, TXT.goalTitle, TXT.freeBoss(fmtMoney(GOAL_MONEY)), null, null);
       }
     } else if (gv.kind === 'taxi') {
-      Game.dialog('Диспетчер Хрюня', 'Таксопарк «Пятак»', 'Работа простая: подбираешь пассажира, везёшь по адресу. Быстрее довёз — больше чаевых. Тачка любая, у нас без формальностей.\nСмена идёт, пока не нажмёшь Backspace.', 'Оплата: от $150 за поездку', () => this.start(taxiJob()));
+      Game.dialog(TXT.taxiBoss, TXT.taxiName, 'Работа простая: подбираешь пассажира, везёшь по адресу. Быстрее довёз — больше чаевых. Тачка любая, у нас без формальностей.\nСмена идёт, пока не нажмёшь Backspace.', 'Оплата: от $150 за поездку', () => this.start(taxiJob()));
     } else if (gv.kind === 'pizza') {
-      const d = pizzaJob(); Game.dialog('Повар Окорок', d.title, d.brief, 'Оплата: чаевые + бонус за скорость', () => this.start(pizzaJob()));
+      const d = pizzaJob(); Game.dialog(TXT.foodBoss, d.title, d.brief, 'Оплата: чаевые + бонус за скорость', () => this.start(pizzaJob()));
     } else if (gv.kind === 'race') {
-      const d = raceJob(); Game.dialog('Шкварка', d.title, d.brief, `Награда: ${fmtMoney(d.reward)}`, () => this.start(raceJob()));
+      const d = raceJob(); Game.dialog(TXT.raceBoss, d.title, d.brief, `Награда: ${fmtMoney(d.reward)}`, () => this.start(raceJob()));
     } else if (gv.kind === 'arcade') {
       const d = arcadeJob();
       Game.dialog('Племяш Хрюнька', 'Мини-игра «Хрю-Прыг»', d.brief, `Награда: ${fmtMoney(d.reward)}`, () => this.start(arcadeJob()));
