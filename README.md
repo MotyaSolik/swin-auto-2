@@ -20,3 +20,8 @@ APK собирает GitHub Actions (`.github/workflows/android.yml`) и вык�
 (`SwinAuto2.apk`). Ключ подписи лежит зашифрованным в `android/signing/`, для сборки
 нужен один секрет репозитория **SIGN_PASSWORD**
 (Settings → Secrets and variables → Actions → New repository secret).
+
+## Обновления
+
+Игра сама проверяет новые версии при запуске (Пауза → «Проверить обновления»):
+берёт номер последнего релиза `apk-N` этого репозитория и качает `SwinAuto2.apk`.
