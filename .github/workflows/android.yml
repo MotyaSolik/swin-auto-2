@@ -13,6 +13,11 @@ on:
 permissions:
   contents: write
 
+# две сборки подряд не мешают друг другу: вторая ждёт первую
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
