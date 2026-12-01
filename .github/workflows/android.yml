@@ -1,0 +1,72 @@
+name: Android APK ($winAuto II)
+
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'js/**'
+      - 'assets/**'
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # Ключ подписи лежит в репо зашифрованным (android/signing/swinauto2.keystore.enc).
+      # Расшифровывается одним секретом SIGN_PASSWORD — он же пароль самого ключа.
+      - name: Restore signing key
+        env:
+          SIGN_PASSWORD: ${{ secrets.SIGN_PASSWORD }}
+        run: |
+          PW=$(printf '%s' "$SIGN_PASSWORD" | tr -cd 'A-Za-z0-9')
+          if [ -z "$PW" ]; then
+            echo "::error::Нет секрета SIGN_PASSWORD. Добавь его: Settings → Secrets and variables → Actions → New repository secret."
+            exit 1
+          fi
+          if ! printf '%s' "$PW" | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/signing/swinauto2.keystore.enc -out android/swinauto2.keystore -pass stdin 2>/dev/null; then
+            echo "::error::SIGN_PASSWORD неверный (длина ${#PW}, нужно 32 символа). Вставь его ещё раз целиком."
+            exit 1
+          fi
+          echo "SHA-256 ключа: $(sha256sum android/swinauto2.keystore | cut -c1-12) (ожидается e7ee46b46b6b)"
+          keytool -list -keystore android/swinauto2.keystore -storepass "$PW" -alias swin2 > /dev/null
+          echo "KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+          echo "Ключ подписи в порядке."
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease -PversionCode=${{ github.run_number }}
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk SwinAuto2.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SwinAuto2-apk
+          path: SwinAuto2.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: "$winAuto II · 2.0.${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          prerelease: false
+          make_latest: true
+          body: |
+            Скачай **SwinAuto2.apk** ниже и установи на Android. Ставится рядом с первой частью, обновления — поверх, прогресс сохраняется.
+          files: SwinAuto2.apk
