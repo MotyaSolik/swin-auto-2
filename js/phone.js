@@ -1,5 +1,5 @@
 'use strict';
-// ---------- Хрю-фон: телефон в игре ----------
+// ---------- Телефон «Хрюкси Z» (вторая часть) ----------
 const PHONE_APPS = [
   { id: 'contacts', name: 'Контакты', icon: '📞', color: '#3fbf6a' },
   { id: 'sms', name: 'Сообщения', icon: '💬', color: '#3f8cff' },
@@ -296,6 +296,8 @@ const Phone = {
     const c = G.click; G.click = null;
     if (c) {
       const L = this.layout();
+      const dk = L.dock.find(r => c.x > r.x && c.x < r.x + r.w && c.y > r.y && c.y < r.y + r.h);
+      if (dk) { if (dk.id === 'home') { this.screen = 'home'; this.sel = 0; this.call = null; } else this.app(dk.id); return; }
       const hitR = L.rects.find(r => c.x > r.x && c.x < r.x + r.w && c.y > r.y && c.y < r.y + r.h);
       if (hitR && items[hitR.i]) { items[hitR.i].act(); return; }
       const inR = r => r && c.x > r.x && c.x < r.x + r.w && c.y > r.y && c.y < r.y + r.h;
@@ -303,7 +305,6 @@ const Phone = {
       if (inR(L.up)) { this.sel = Math.max(0, this.scroll - L.visible); return; }
       if (L.back && c.x > L.back.x && c.x < L.back.x + L.back.w && c.y > L.back.y && c.y < L.back.y + L.back.h) { this.back(); return; }
       if (c.x < L.x || c.x > L.x + L.w || c.y < L.y || c.y > L.y + L.h) { this.close(); return; }
-      if (c.y > L.sy + L.sh) { this.screen === 'home' ? this.close() : (this.screen = 'home', this.sel = 0); return; }
     }
     if (this.screen === 'keypad') {
       for (let dgt = 0; dgt <= 9; dgt++) if (hit('Digit' + dgt, 'Numpad' + dgt)) { this.code = (this.code || '') + (this.code && this.code.length >= 4 ? '' : dgt); return; }
@@ -312,7 +313,7 @@ const Phone = {
     }
     if (hit('Escape', 'Backspace')) { this.back(); return; }
     if (hit('KeyT')) { this.close(); return; }
-    const cols = this.screen === 'home' || this.screen === 'keypad' ? 3 : 1;
+    const cols = this.screen === 'home' ? 4 : this.screen === 'keypad' ? 3 : 1;
     if (n) {
       if (hit('ArrowDown', 'KeyS')) this.sel = (this.sel + cols) % n;
       if (hit('ArrowUp', 'KeyW')) this.sel = (this.sel - cols + n) % n;
@@ -331,149 +332,239 @@ const Phone = {
     if (near(w, 90)) { HUD.toast('🧭 Ты на месте: ' + w.name); this.waypoint = null; }
   },
 
+  // ---------- «Хрюкси Z»: горизонтальный телефон с боковой панелью приложений ----------
   layout() {
-    const h = Math.min(H * 0.9, 620), w = Math.min(h * 0.52, W - 24);
-    const x = Touch.on ? (W - w) / 2 : W - w - 40, y = (H - h) / 2;
-    const pad = w * 0.06, sx = x + pad, sy = y + h * 0.09, sw = w - pad * 2, sh = h * 0.82;
-    const L = { x, y, w, h, sx, sy, sw, sh, rects: [] };
+    const h = Math.min(H * 0.9, 470), w = Math.min(W - 20, h * 1.95);
+    const x = (W - w) / 2, y = (H - h) / 2;
+    const scrX = x + h * 0.085, scrY = y + h * 0.05, scrW = w - h * 0.17, scrH = h - h * 0.1;
+    const sbH = scrH * 0.085, home = this.screen === 'home';
+    const dockW = home ? 0 : Math.min(scrW * 0.1, scrH * 0.15);
+    const sx = scrX + dockW + 10, sy = scrY + sbH, sw = scrW - dockW - 20, sh = scrH - sbH - 6;
+    const L = { x, y, w, h, scrX, scrY, scrW, scrH, sbH, dockW, sx, sy, sw, sh, rects: [], dock: [] };
     const top = sy + sh * 0.13;
-    if (this.screen === 'home') {
-      const cols = 3, rows = Math.ceil(PHONE_APPS.length / cols), cw = sw / cols, ch = Math.min(cw * 1.1, (sh * 0.85) / rows);
-      PHONE_APPS.forEach((a, i) => L.rects.push({ i, x: sx + (i % cols) * cw, y: top + Math.floor(i / cols) * ch, w: cw, h: ch }));
-    } else if (this.screen === 'keypad') {
-      const kt = sy + sh * 0.32, cw = sw / 3, ch = (sy + sh - kt) / 4;
-      for (let i = 0; i < 12; i++) L.rects.push({ i, x: sx + (i % 3) * cw + 3, y: kt + Math.floor(i / 3) * ch + 3, w: cw - 6, h: ch - 6 });
-    } else if (this.screen === 'smsread' || this.screen === 'dodoChat') {
-      const n = this.items().length, bh = sh * 0.11;
-      for (let i = 0; i < n; i++) L.rects.push({ i, x: sx + sw * 0.08, y: sy + sh - (n - i) * (bh + 6) - 4, w: sw * 0.84, h: bh });
-    } else if (this.screen === 'call') {
-      L.rects.push({ i: 0, x: sx + sw * 0.15, y: sy + sh - sh * 0.16, w: sw * 0.7, h: sh * 0.12 });
+    if (home) {
+      const gx = scrX + scrW * 0.43, gw = scrW * 0.55, cols = 4, rows = Math.ceil(PHONE_APPS.length / cols);
+      const cw = gw / cols, ch = Math.min(cw * 1.05, (scrH - sbH - 20) / rows), gy = sy + (sh - ch * rows) / 2;
+      PHONE_APPS.forEach((a, i) => L.rects.push({ i, x: gx + (i % cols) * cw, y: gy + Math.floor(i / cols) * ch, w: cw, h: ch }));
     } else {
-      const rh = Math.max(34, sh * 0.105), n = this.items().length;
-      const visible = Math.floor((sy + sh - top) / rh);
-      if (this.sel < this.scroll) this.scroll = this.sel;
-      if (this.sel >= this.scroll + visible) this.scroll = this.sel - visible + 1;
-      this.scroll = clamp(this.scroll, 0, Math.max(0, n - visible));
-      const listW = n > visible ? sw - 34 : sw;
-      for (let i = this.scroll; i < Math.min(n, this.scroll + visible); i++) L.rects.push({ i, x: sx, y: top + (i - this.scroll) * rh, w: listW, h: rh - 4 });
-      if (n > visible) {   // стрелки прокрутки для пальца
-        L.visible = visible;
-        L.up = { x: sx + sw - 30, y: top, w: 28, h: (visible * rh) / 2 - 3 };
-        L.down = { x: sx + sw - 30, y: top + (visible * rh) / 2 + 1, w: 28, h: (visible * rh) / 2 - 3 };
+      // боковая панель: домой + все приложения
+      const ids = ['home', ...PHONE_APPS.map(a => a.id)], dh = (scrH - sbH - 8) / ids.length;
+      ids.forEach((id, i) => L.dock.push({ id, x: scrX + 4, y: scrY + sbH + 4 + i * dh, w: dockW - 8, h: dh }));
+      if (this.screen === 'keypad') {
+        const kx = sx + sw * 0.5, kw = sw * 0.48, kt = sy + sh * 0.14, cw = kw / 3, ch = (sy + sh - kt) / 4;
+        for (let i = 0; i < 12; i++) L.rects.push({ i, x: kx + (i % 3) * cw + 3, y: kt + Math.floor(i / 3) * ch + 3, w: cw - 6, h: ch - 6 });
+      } else if (this.screen === 'smsread' || this.screen === 'dodoChat') {
+        const n = this.items().length, bh = Math.max(30, sh * 0.12);
+        for (let i = 0; i < n; i++) L.rects.push({ i, x: sx + sw * 0.62, y: sy + sh - (n - i) * (bh + 6) - 2, w: sw * 0.38, h: bh });
+      } else if (this.screen === 'call') {
+        L.rects.push({ i: 0, x: sx + sw * 0.6, y: sy + sh * 0.62, w: sw * 0.34, h: sh * 0.18 });
+      } else {
+        const rh = Math.max(34, sh * 0.13), n = this.items().length;
+        const visible = Math.floor((sy + sh - top) / rh);
+        if (this.sel < this.scroll) this.scroll = this.sel;
+        if (this.sel >= this.scroll + visible) this.scroll = this.sel - visible + 1;
+        this.scroll = clamp(this.scroll, 0, Math.max(0, n - visible));
+        const listW = n > visible ? sw - 40 : sw;
+        for (let i = this.scroll; i < Math.min(n, this.scroll + visible); i++) L.rects.push({ i, x: sx, y: top + (i - this.scroll) * rh, w: listW, h: rh - 5 });
+        if (n > visible) {
+          L.visible = visible;
+          L.up = { x: sx + sw - 34, y: top, w: 32, h: (visible * rh) / 2 - 3 };
+          L.down = { x: sx + sw - 34, y: top + (visible * rh) / 2 + 1, w: 32, h: (visible * rh) / 2 - 3 };
+        }
       }
+      L.back = { x: sx, y: sy, w: Math.max(44, sw * 0.12), h: sh * 0.12 };
     }
-    if (this.screen !== 'home') L.back = { x: sx, y: sy, w: sw * 0.2, h: sh * 0.13 };
     return L;
   },
 
   draw(g) {
-    const L = this.layout(), { x, y, w, h, sx, sy, sw, sh } = L;
-    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 0, W, H);
-    // корпус
-    g.fillStyle = '#16131b'; rrect(g, x, y, w, h, w * 0.12); g.fill();
-    g.strokeStyle = '#ff8fc0'; g.lineWidth = 3; g.stroke();
-    g.fillStyle = '#2a2433'; rrect(g, x + w * 0.38, y + h * 0.025, w * 0.24, h * 0.02, 4); g.fill();
-    // экран
-    const gr = g.createLinearGradient(0, sy, 0, sy + sh);
-    gr.addColorStop(0, '#3b1d3a'); gr.addColorStop(1, '#1b1630');
-    g.fillStyle = gr; rrect(g, sx, sy, sw, sh, 10); g.fill();
-    g.save(); rrect(g, sx, sy, sw, sh, 10); g.clip();
-    const fs = Math.max(11, Math.min(17, sw * 0.075));
-    // статус-бар
-    const d = new Date();
-    g.font = `${fs * 0.8}px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'left';
-    g.fillText(`${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, sx + 8, sy + fs);
-    g.textAlign = 'right'; g.fillText(`${fmtMoney(P.money)}  ${Police.stars() >= 6 ? '🌈'.repeat(Police.stars() - 5) : '★'.repeat(Police.stars())}`, sx + sw - 8, sy + fs);
-    const title = { home: 'Хрю-фон', contacts: 'Контакты', sms: 'Сообщения', gps: 'GPS-навигатор', bank: 'Хрю-Банк', call: 'Вызов', online: 'Онлайн', keypad: 'Код комнаты', lobby: 'Комнаты', chat: 'Чат', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', player: 'Игрок', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые', room: 'Комната', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
-    const titleFix = this.screen === 'keypad' && this.keypadFor === 'dodo' ? 'ID в Dodo' : null;
-    g.textAlign = 'center'; g.font = `${fs * 1.15}px ${FONT}`; g.fillStyle = '#ffb3cf';
-    g.fillText(titleFix || title, sx + sw / 2, sy + sh * 0.1);
-    if (L.back) { g.textAlign = 'left'; g.font = `${fs * 1.6}px ${FONT}`; g.fillStyle = '#ffd54a'; g.fillText('‹', sx + 8, sy + sh * 0.105); }
-    for (const [r, ch] of [[L.up, '▲'], [L.down, '▼']]) if (r) {
-      g.fillStyle = 'rgba(255,255,255,0.1)'; rrect(g, r.x, r.y, r.w, r.h, 6); g.fill();
-      g.fillStyle = '#ffd54a'; g.font = `${fs}px sans-serif`; g.textAlign = 'center'; g.fillText(ch, r.x + r.w / 2, r.y + r.h / 2 + fs * 0.35);
+    const L = this.layout(), { x, y, w, h, scrX, scrY, scrW, scrH, sbH, sx, sy, sw, sh } = L;
+    const t = performance.now() / 1000;
+    g.fillStyle = 'rgba(0,8,16,0.5)'; g.fillRect(0, 0, W, H);
+    // корпус: тёмно-бирюзовый металл с золотой рамкой
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 24; g.shadowOffsetY = 8;
+    const body = g.createLinearGradient(x, y, x + w, y + h);
+    body.addColorStop(0, '#0f3a44'); body.addColorStop(0.5, '#082129'); body.addColorStop(1, '#123f4a');
+    g.fillStyle = body; rrect(g, x, y, w, h, h * 0.11); g.fill(); g.restore();
+    g.strokeStyle = '#d9b45a'; g.lineWidth = 2.5; rrect(g, x + 1, y + 1, w - 2, h - 2, h * 0.11); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1; rrect(g, x + 5, y + 5, w - 10, h - 10, h * 0.1); g.stroke();
+    // камера и надпись бренда на рамке
+    g.fillStyle = '#02080a'; g.beginPath(); g.arc(x + h * 0.042, y + h / 2, h * 0.018, 0, TAU); g.fill();
+    g.fillStyle = '#1c4a7a'; g.beginPath(); g.arc(x + h * 0.042, y + h / 2, h * 0.008, 0, TAU); g.fill();
+    g.save(); g.translate(x + w - h * 0.042, y + h / 2); g.rotate(Math.PI / 2);
+    g.font = `${Math.max(9, h * 0.03)}px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d9b45a'; g.fillText('ХРЮКСИ', 0, h * 0.01); g.restore();
+    // экран: море, волны, маяк
+    g.save(); rrect(g, scrX, scrY, scrW, scrH, h * 0.05); g.clip();
+    const sea = g.createLinearGradient(0, scrY, 0, scrY + scrH);
+    sea.addColorStop(0, '#0b2f4f'); sea.addColorStop(0.55, '#0e4f6e'); sea.addColorStop(1, '#0a6b77');
+    g.fillStyle = sea; g.fillRect(scrX, scrY, scrW, scrH);
+    for (let k = 0; k < 3; k++) {
+      g.fillStyle = `rgba(80,220,230,${0.07 + k * 0.03})`; g.beginPath();
+      const by = scrY + scrH * (0.68 + k * 0.1);
+      g.moveTo(scrX, scrY + scrH);
+      for (let xx = 0; xx <= scrW; xx += 12) g.lineTo(scrX + xx, by + Math.sin(xx * 0.02 + t * (0.8 + k * 0.3) + k) * 6);
+      g.lineTo(scrX + scrW, scrY + scrH); g.fill();
     }
-
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(scrX, scrY, scrW, scrH);
+    const fs = Math.max(11, Math.min(17, Math.min(sw * 0.05, sh * 0.062)));
+    // статус-бар
+    const d = new Date(), hhmm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(scrX, scrY, scrW, sbH);
+    g.font = `${sbH * 0.55}px ${FONT}`; g.textBaseline = 'middle'; g.fillStyle = '#e8fbff'; g.textAlign = 'left';
+    g.fillText(`${hhmm}   ${TXT.city} 5G`, scrX + 14, scrY + sbH / 2 + 1);
+    g.textAlign = 'right';
+    g.fillText(`${fmtMoney(P.money)}  ${Police.stars() >= 6 ? '🌈'.repeat(Police.stars() - 5) : '★'.repeat(Police.stars())}  ▮▮▮ 🔋`, scrX + scrW - 14, scrY + sbH / 2 + 1);
+    g.textBaseline = 'alphabetic';
     const items = this.items();
-    if (this.screen === 'home') {
-      for (const r of L.rects) {
-        const it = items[r.i], sel = r.i === this.sel && !Touch.on, s = Math.min(r.w, r.h) * 0.52;
-        const cx = r.x + r.w / 2, cy = r.y + r.h * 0.42;
-        g.fillStyle = it.color; rrect(g, cx - s / 2, cy - s / 2, s, s, s * 0.25); g.fill();
-        if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
-        g.font = `${s * 0.55}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.icon, cx, cy + 1); g.textBaseline = 'alphabetic';
-        g.font = `${fs * 0.78}px ${FONT}`; g.fillStyle = '#fff'; g.fillText(it.label, cx, cy + s / 2 + fs);
-        if (it.badge) { g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(cx + s / 2 - 2, cy - s / 2 + 2, fs * 0.6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = `${fs * 0.7}px ${FONT}`; g.fillText(it.badge, cx + s / 2 - 2, cy - s / 2 + 2 + fs * 0.25); }
-      }
-    } else if (this.screen === 'dodoChat' && Dodo.data().chats[this.chatId]) {
-      const c = Dodo.data().chats[this.chatId], bottom = sy + sh - 2 * (sh * 0.11 + 6) - 10, top = sy + sh * 0.15;
-      g.font = `${fs * 0.82}px ${FONT}`;
+    if (this.screen === 'home') this.drawHome(g, L, items, fs, d, hhmm);
+    else this.drawApp(g, L, items, fs);
+    g.restore();
+    if (!Touch.on) { g.font = `13px ${FONT}`; g.textAlign = 'center'; outlined(g, '↑↓←→ выбор · Enter · Backspace назад · T закрыть', x + w / 2, y + h + 18, '#ddd', '#000', 3); }
+  },
+
+  // рабочий стол: часы-виджет слева, круглые иконки справа
+  drawHome(g, L, items, fs, d, hhmm) {
+    const { scrX, scrW, sy, sh } = L, wx = scrX + 22, ww = scrW * 0.38;
+    g.textAlign = 'left';
+    g.font = `${Math.min(sh * 0.3, ww * 0.34)}px ${FONT}`; g.fillStyle = '#ffffff'; g.fillText(hhmm, wx, sy + sh * 0.38);
+    g.font = `${fs * 0.95}px ${FONT}`; g.fillStyle = '#9fe8ef';
+    g.fillText(d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }), wx, sy + sh * 0.5);
+    // карточка «погода и цель»
+    const cy = sy + sh * 0.58, ch = sh * 0.34;
+    g.fillStyle = 'rgba(255,255,255,0.1)'; rrect(g, wx, cy, ww, ch, 14); g.fill();
+    g.strokeStyle = 'rgba(217,180,90,0.6)'; g.lineWidth = 1.5; g.stroke();
+    g.font = `${fs}px ${FONT}`; g.fillStyle = '#ffe08a'; g.fillText('☀ +23°  ' + TXT.city, wx + 12, cy + ch * 0.3);
+    g.font = `${fs * 0.8}px ${FONT}`; g.fillStyle = '#e8fbff';
+    g.fillText(Missions.storyIdx < STORY.length ? `Сюжет: ${Missions.storyIdx}/${STORY.length} · ${TXT.boss}` : `Цель: ${fmtMoney(GOAL_MONEY)}`, wx + 12, cy + ch * 0.56);
+    const k = Missions.storyIdx < STORY.length ? Missions.storyIdx / STORY.length : P.money / GOAL_MONEY;
+    g.fillStyle = 'rgba(0,0,0,0.35)'; rrect(g, wx + 12, cy + ch * 0.7, ww - 24, ch * 0.13, ch * 0.065); g.fill();
+    g.fillStyle = '#3fe0c5'; rrect(g, wx + 12, cy + ch * 0.7, Math.max(ch * 0.13, (ww - 24) * clamp(k, 0, 1)), ch * 0.13, ch * 0.065); g.fill();
+    // иконки
+    for (const r of L.rects) {
+      const it = items[r.i], sel = r.i === this.sel && !Touch.on, s = Math.min(r.w, r.h) * 0.56;
+      const cx = r.x + r.w / 2, cy2 = r.y + r.h * 0.42;
+      const ig = g.createLinearGradient(cx - s / 2, cy2 - s / 2, cx + s / 2, cy2 + s / 2);
+      ig.addColorStop(0, shade(it.color, 0.35)); ig.addColorStop(1, shade(it.color, -0.25));
+      g.fillStyle = ig; g.beginPath(); g.arc(cx, cy2, s / 2, 0, TAU); g.fill();
+      g.strokeStyle = sel ? '#ffffff' : 'rgba(255,255,255,0.35)'; g.lineWidth = sel ? 3 : 1.5; g.stroke();
+      g.font = `${s * 0.5}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(it.icon, cx, cy2 + 1); g.textBaseline = 'alphabetic';
+      g.font = `${fs * 0.75}px ${FONT}`; g.fillStyle = '#e8fbff'; g.fillText(it.label, cx, cy2 + s / 2 + fs * 1.05);
+      if (it.badge) { g.fillStyle = '#ff4d5e'; g.beginPath(); g.arc(cx + s * 0.38, cy2 - s * 0.38, fs * 0.62, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = `${fs * 0.7}px ${FONT}`; g.fillText(it.badge, cx + s * 0.38, cy2 - s * 0.38 + fs * 0.25); }
+    }
+  },
+
+  // приложение: боковая панель + заголовок + содержимое
+  drawApp(g, L, items, fs) {
+    const { scrX, scrY, scrH, sbH, dockW, sx, sy, sw, sh } = L;
+    // боковая панель
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(scrX, scrY + sbH, dockW, scrH - sbH);
+    for (const dk of L.dock) {
+      const a = PHONE_APPS.find(p => p.id === dk.id), on = dk.id === this.screen || (a && this.screen.startsWith(a.id));
+      const r = Math.min(dk.w, dk.h) * 0.4, cx = dk.x + dk.w / 2, cy = dk.y + dk.h / 2;
+      g.fillStyle = on ? '#3fe0c5' : (a ? shade(a.color, -0.1) : 'rgba(255,255,255,0.18)');
+      g.globalAlpha = on ? 1 : 0.75; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); g.globalAlpha = 1;
+      g.font = `${r * 1.05}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+      g.fillText(a ? a.icon : '⌂', cx, cy + 1); g.textBaseline = 'alphabetic';
+    }
+    // заголовок
+    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
+    const titleFix = this.screen === 'keypad' && this.keypadFor === 'dodo' ? 'ID в Dodo' : null;
+    g.textAlign = 'left'; g.font = `${fs * 1.2}px ${FONT}`; g.fillStyle = '#ffffff';
+    g.fillText(titleFix || title, sx + 40, sy + sh * 0.09);
+    g.fillStyle = '#3fe0c5'; g.fillRect(sx, sy + sh * 0.115, sw, 2);
+    g.font = `${fs * 1.7}px ${FONT}`; g.fillStyle = '#ffe08a'; g.fillText('‹', sx + 6, sy + sh * 0.1);
+    for (const [r, ch] of [[L.up, '▲'], [L.down, '▼']]) if (r) {
+      g.fillStyle = 'rgba(255,255,255,0.12)'; rrect(g, r.x, r.y, r.w, r.h, 8); g.fill();
+      g.fillStyle = '#3fe0c5'; g.font = `${fs}px sans-serif`; g.textAlign = 'center'; g.fillText(ch, r.x + r.w / 2, r.y + r.h / 2 + fs * 0.35);
+    }
+    const midX = sx + sw * 0.3;
+    if (this.screen === 'dodoChat' && Dodo.data().chats[this.chatId]) {
+      const c = Dodo.data().chats[this.chatId], cw = sw * 0.58, bottom = sy + sh - 4, top = sy + sh * 0.15;
+      g.font = `${fs * 0.85}px ${FONT}`;
       let yy = bottom;
-      g.save(); g.beginPath(); g.rect(sx, top, sw, bottom - top); g.clip();
+      g.save(); g.beginPath(); g.rect(sx, top, cw, bottom - top); g.clip();
       for (let i = c.msgs.length - 1; i >= 0 && yy > top; i--) {
-        const m = c.msgs[i], lines = wrapText(g, m.text, sw * 0.68), bh = lines.length * fs * 1.02 + 10, bw = Math.min(sw * 0.78, Math.max(...lines.map(l => g.measureText(l).width)) + 18);
+        const m = c.msgs[i], lines = wrapText(g, m.text, cw * 0.78), bh = lines.length * fs * 1.05 + 10, bw = Math.min(cw * 0.86, Math.max(...lines.map(l => g.measureText(l).width)) + 18);
         yy -= bh + 6;
-        const bx = m.me ? sx + sw - bw - 8 : sx + 8;
-        g.fillStyle = m.me ? '#ff7a1a' : 'rgba(255,255,255,0.14)'; rrect(g, bx, yy, bw, bh, 10); g.fill();
+        const bx = m.me ? sx + cw - bw - 6 : sx + 6;
+        g.fillStyle = m.me ? '#ff7a1a' : 'rgba(255,255,255,0.16)'; rrect(g, bx, yy, bw, bh, 12); g.fill();
         g.fillStyle = '#fff'; g.textAlign = 'left';
-        lines.forEach((l, k) => g.fillText(l, bx + 9, yy + 6 + fs * 0.85 + k * fs * 1.02));
+        lines.forEach((l, k) => g.fillText(l, bx + 9, yy + 6 + fs * 0.85 + k * fs * 1.05));
       }
       g.restore();
     } else if (this.screen === 'smsread' && this.reading) {
-      const m = this.reading, t = new Date(m.t || 0);
-      g.textAlign = 'left'; g.font = `${fs}px ${FONT}`; g.fillStyle = m.color || '#ffd54a';
-      g.fillText((m.mine ? 'Кому: ' : 'От: ') + m.from, sx + 12, sy + sh * 0.2);
-      g.font = `${fs * 0.7}px ${FONT}`; g.fillStyle = '#999';
-      g.fillText(t.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), sx + 12, sy + sh * 0.2 + fs);
-      g.font = `${fs * 0.95}px ${FONT}`; g.fillStyle = '#fff';
-      const lines = wrapText(g, m.text, sw - 24), bubbleH = lines.length * fs * 1.2 + 14;
-      g.fillStyle = m.mine ? 'rgba(80,140,255,0.35)' : 'rgba(255,255,255,0.12)'; rrect(g, sx + 8, sy + sh * 0.27, sw - 16, bubbleH, 10); g.fill();
-      g.fillStyle = '#fff'; lines.forEach((l, i) => g.fillText(l, sx + 16, sy + sh * 0.27 + 8 + fs + i * fs * 1.2));
+      const m = this.reading, tm = new Date(m.t || 0), cw = sw * 0.58;
+      g.textAlign = 'left'; g.font = `${fs}px ${FONT}`; g.fillStyle = m.color || '#ffe08a';
+      g.fillText((m.mine ? 'Кому: ' : 'От: ') + m.from, sx + 8, sy + sh * 0.22);
+      g.font = `${fs * 0.7}px ${FONT}`; g.fillStyle = '#9fe8ef';
+      g.fillText(tm.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), sx + 8, sy + sh * 0.22 + fs);
+      g.font = `${fs * 0.95}px ${FONT}`;
+      const lines = wrapText(g, m.text, cw - 24), bubbleH = lines.length * fs * 1.2 + 14;
+      g.fillStyle = m.mine ? 'rgba(63,224,197,0.3)' : 'rgba(255,255,255,0.14)'; rrect(g, sx + 4, sy + sh * 0.3, cw, bubbleH, 12); g.fill();
+      g.fillStyle = '#fff'; lines.forEach((l, i) => g.fillText(l, sx + 14, sy + sh * 0.3 + 8 + fs + i * fs * 1.2));
     } else if (this.screen === 'bank') {
-      g.textAlign = 'center';
-      g.font = `${fs * 2}px ${FONT}`; g.fillStyle = '#9dff8a'; g.fillText(fmtMoney(P.money), sx + sw / 2, sy + sh * 0.3);
-      g.font = `${fs * 0.85}px ${FONT}`; g.fillStyle = '#ccc'; g.fillText(`Цель: ${fmtMoney(GOAL_MONEY)}`, sx + sw / 2, sy + sh * 0.38);
-      const k = clamp(P.money / GOAL_MONEY, 0, 1), bw = sw * 0.8, bx = sx + sw * 0.1, by = sy + sh * 0.42;
-      g.fillStyle = '#333'; rrect(g, bx, by, bw, fs, fs / 2); g.fill();
-      g.fillStyle = '#ffd54a'; rrect(g, bx, by, Math.max(fs, bw * k), fs, fs / 2); g.fill();
-      g.fillStyle = '#fff'; g.font = `${fs}px ${FONT}`;
+      g.textAlign = 'left';
+      const bx = sx + 6, cw = sw - 12;
+      const card = g.createLinearGradient(bx, sy + sh * 0.18, bx + cw * 0.5, sy + sh * 0.6);
+      card.addColorStop(0, '#d9b45a'); card.addColorStop(1, '#8a6a20');
+      g.fillStyle = card; rrect(g, bx, sy + sh * 0.18, cw * 0.48, sh * 0.42, 14); g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.font = `${fs * 0.8}px ${FONT}`; g.fillText('ХРЮ-БАНК · GOLD', bx + 14, sy + sh * 0.27);
+      g.font = `${fs * 2}px ${FONT}`; g.fillStyle = '#1a1200'; g.fillText(fmtMoney(P.money), bx + 14, sy + sh * 0.45);
+      g.font = `${fs * 0.75}px ${FONT}`; g.fillText('**** **** **** 4343', bx + 14, sy + sh * 0.55);
+      const rx = bx + cw * 0.53, rw = cw * 0.47;
+      g.fillStyle = '#e8fbff'; g.font = `${fs}px ${FONT}`;
+      g.fillText(`Цель: ${fmtMoney(GOAL_MONEY)}`, rx, sy + sh * 0.26);
+      const k = clamp(P.money / GOAL_MONEY, 0, 1);
+      g.fillStyle = 'rgba(0,0,0,0.35)'; rrect(g, rx, sy + sh * 0.3, rw, fs, fs / 2); g.fill();
+      g.fillStyle = '#3fe0c5'; rrect(g, rx, sy + sh * 0.3, Math.max(fs, rw * k), fs, fs / 2); g.fill();
+      g.fillStyle = '#e8fbff'; g.font = `${fs * 0.9}px ${FONT}`;
       [`Сюжет: ${Math.min(Missions.storyIdx, STORY.length)} / ${STORY.length}`, `Заданий выполнено: ${G.stats.missions}`, `Розыск: ${Police.stars()} ★`]
-        .forEach((t, i) => g.fillText(t, sx + sw / 2, sy + sh * 0.58 + i * fs * 1.6));
+        .forEach((tx, i) => g.fillText(tx, rx, sy + sh * 0.5 + i * fs * 1.6));
     } else if (this.screen === 'keypad') {
       const code = (this.code || '').padEnd(4, '_').split('').join(' ');
-      g.textAlign = 'center'; g.font = `${fs * 2.2}px ${FONT}`; g.fillStyle = '#fff';
-      g.fillText(code, sx + sw / 2, sy + sh * 0.26);
+      g.textAlign = 'center'; g.font = `${fs * 2.4}px ${FONT}`; g.fillStyle = '#fff';
+      g.fillText(code, sx + sw * 0.24, sy + sh * 0.55);
     } else if (this.screen === 'call') {
       const c = this.call && this.call.c;
       if (c) {
-        HUD.pigFace(g, sx + sw / 2, sy + sh * 0.3, sw / 260);
-        g.fillStyle = c.face; g.beginPath(); g.arc(sx + sw / 2, sy + sh * 0.3 + sw * 0.17, sw * 0.04, 0, TAU); g.fill();
-        g.textAlign = 'center'; g.font = `${fs * 1.1}px ${FONT}`; g.fillStyle = '#fff'; g.fillText(c.name, sx + sw / 2, sy + sh * 0.5);
-        g.font = `${fs * 0.85}px ${FONT}`;
-        if (!this.call.reply) { g.fillStyle = '#aaa'; g.fillText('Вызов' + '.'.repeat(1 + ((performance.now() / 300) | 0) % 3), sx + sw / 2, sy + sh * 0.57); }
-        else { g.fillStyle = '#ffd54a'; wrapText(g, this.call.reply, sw - 20).forEach((l, i) => g.fillText(l, sx + sw / 2, sy + sh * 0.57 + i * fs * 1.1)); }
+        const px = sx + sw * 0.25, py = sy + sh * 0.45, pr = Math.min(sw, sh) * 0.2;
+        for (let k = 0; k < 3; k++) {   // пульсирующие круги вызова
+          const q = ((performance.now() / 900) + k / 3) % 1;
+          g.strokeStyle = `rgba(63,224,197,${0.5 * (1 - q)})`; g.lineWidth = 3; g.beginPath(); g.arc(px, py, pr * (1 + q * 0.9), 0, TAU); g.stroke();
+        }
+        g.fillStyle = c.face; g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill();
+        HUD.pigFace(g, px, py + pr * 0.1, pr / 52);
+        g.textAlign = 'left'; g.font = `${fs * 1.2}px ${FONT}`; g.fillStyle = '#fff'; g.fillText(c.name, midX + sw * 0.25, sy + sh * 0.26);
+        g.font = `${fs * 0.9}px ${FONT}`;
+        if (!this.call.reply) { g.fillStyle = '#9fe8ef'; g.fillText('Вызов' + '.'.repeat(1 + ((performance.now() / 300) | 0) % 3), midX + sw * 0.25, sy + sh * 0.36); }
+        else { g.fillStyle = '#ffe08a'; wrapText(g, this.call.reply, sw * 0.42).slice(0, 5).forEach((l, i) => g.fillText(l, midX + sw * 0.25, sy + sh * 0.36 + i * fs * 1.15)); }
       }
     }
-    // списки и кнопки
-    if (this.screen !== 'home') for (const r of L.rects) {
+    // списки и кнопки — «карточки»
+    for (const r of L.rects) {
       const it = items[r.i]; if (!it) continue;
       const sel = r.i === this.sel && !Touch.on;
-      g.fillStyle = it.color || (sel ? 'rgba(255,143,192,0.35)' : 'rgba(255,255,255,0.08)'); rrect(g, r.x, r.y, r.w, r.h, 8); g.fill();
-      if (sel) { g.strokeStyle = '#ff8fc0'; g.lineWidth = 2; g.stroke(); }
-      g.save(); rrect(g, r.x, r.y, r.w, r.h, 8); g.clip();
-      let tx = r.x + 10;
-      if (it.face) { g.fillStyle = it.face; g.beginPath(); g.arc(r.x + r.h / 2, r.y + r.h / 2, r.h * 0.32, 0, TAU); g.fill(); tx = r.x + r.h + 2; }
-      g.textAlign = it.color ? 'center' : 'left'; g.fillStyle = '#fff';
+      g.fillStyle = it.color || (sel ? 'rgba(63,224,197,0.32)' : 'rgba(255,255,255,0.1)'); rrect(g, r.x, r.y, r.w, r.h, r.h * 0.3); g.fill();
+      if (sel) { g.strokeStyle = '#3fe0c5'; g.lineWidth = 2; g.stroke(); }
+      g.save(); rrect(g, r.x, r.y, r.w, r.h, r.h * 0.3); g.clip();
+      let tx = r.x + 12;
+      if (it.face) {
+        g.fillStyle = it.face; g.beginPath(); g.arc(r.x + r.h / 2 + 2, r.y + r.h / 2, r.h * 0.34, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.font = `${r.h * 0.32}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText((it.label || '?').replace(/[^А-Яа-яA-Za-z]/g, '')[0] || '•', r.x + r.h / 2 + 2, r.y + r.h / 2 + 1); g.textBaseline = 'alphabetic';
+        tx = r.x + r.h + 8;
+      }
+      const center = !!it.color && !it.face;
+      g.textAlign = center ? 'center' : 'left'; g.fillStyle = '#fff';
+      const lx = center ? r.x + r.w / 2 : tx;
       if (it.sub) {
-        g.font = `${fs * 0.85}px ${FONT}`; g.fillText(it.label, it.color ? r.x + r.w / 2 : tx, r.y + r.h * 0.45);
-        g.font = `${fs * 0.65}px ${FONT}`; g.fillStyle = '#bbb'; g.fillText(it.sub, it.color ? r.x + r.w / 2 : tx, r.y + r.h * 0.82);
-      } else { g.font = `${fs * 0.9}px ${FONT}`; g.fillText(it.label, it.color ? r.x + r.w / 2 : tx, r.y + r.h * 0.65); }
+        g.font = `${fs * 0.88}px ${FONT}`; g.fillText(it.label, lx, r.y + r.h * 0.45);
+        g.font = `${fs * 0.66}px ${FONT}`; g.fillStyle = '#9fe8ef';
+        if (!center) { g.textAlign = 'right'; g.fillText(it.sub, r.x + r.w - 12, r.y + r.h * 0.45); }
+        else g.fillText(it.sub, lx, r.y + r.h * 0.82);
+      } else { g.font = `${fs * 0.92}px ${FONT}`; g.fillText(it.label, lx, r.y + r.h * 0.64); }
       g.restore();
     }
-    g.restore();
-    // кнопка «домой»
-    g.strokeStyle = '#ff8fc0'; g.lineWidth = 2; g.beginPath(); g.arc(x + w / 2, y + h * 0.955, h * 0.022, 0, TAU); g.stroke();
-    if (!Touch.on) { g.font = `13px ${FONT}`; g.textAlign = 'center'; outlined(g, '↑↓ выбор · Enter · Backspace назад · T закрыть', x + w / 2, y + h + 18, '#ddd', '#000', 3); }
   },
 };
 
