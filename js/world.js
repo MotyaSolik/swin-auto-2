@@ -209,6 +209,8 @@ const World = {
       ['home', L * 0.36, N * 0.46, PLC.home, '#9ccc65'],
       ['lawyer', L * 0.55, N * 0.3, PLC.lawyer, '#5b8cff'],
       ['gunshop', L * 0.18, N * 0.5, PLC.gunshop, '#c0392b'],
+      ['prison', L * 0.12, N * 0.18, PLC.prison, '#6a6a72'],
+      ['carshop', L * 0.4, N * 0.3, PLC.carshop, '#00acc1'],
     ];
     for (const [id, px, py, label, roof] of defs) {
       const cands = this.buildings

@@ -114,7 +114,7 @@ const Touch = {
     }
     if (G.state === 'win') { if (type === 'start') Pressed.Enter = true; return; }
     if (G.state === 'map') { if (type === 'start') Pressed.Escape = true; return; }
-    if (G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop') { const t = e.changedTouches[0]; if (type === 'start' && t) G.click = { x: t.clientX, y: t.clientY }; return; }
+    if (G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'jail') { const t = e.changedTouches[0]; if (type === 'start' && t) G.click = { x: t.clientX, y: t.clientY }; return; }
     const L = this.layout();
     for (const t of e.changedTouches) {
       const x = t.clientX, y = t.clientY, id = t.identifier;
@@ -253,7 +253,7 @@ canvas.addEventListener('mousedown', e => {
   Sfx.init();
   if (G.state === 'splash') { G.splashSkip = true; return; }
   if (G.state === 'minigame') { HJ.pointer(e.clientX, e.clientY, true); return; }
-  if (G.state === 'title' || G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop') G.click = { x: e.clientX, y: e.clientY };
+  if (G.state === 'title' || G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'jail') G.click = { x: e.clientX, y: e.clientY };
 });
 
 // ---------- Состояние ----------
@@ -399,7 +399,7 @@ const Game = {
   busted() {
     if (G.over || (Admin.noCops && Admin.me())) return;
     const fine = Math.min(P.money, Math.round(200 + P.money * 0.08));
-    G.over = { type: 'busted', t: 3.5, fine, reason: 'ППС тебя повязала' };
+    G.over = { type: 'busted', t: 3.5, fine, reason: 'ППС тебя повязала', stars: Math.max(1, Police.stars()) };
     Dodo.news(pick(['Задержан подозреваемый в золотой шляпе. Обещал больше не хрюкать.', 'ППС: «Взяли! Сопротивлялся, кусался, хрюкал». Отпущен под подписку.']), true);
     P.money -= fine;
     if (P.car) { P.car.ctl.th = 0; P.car.ctl.hb = true; }
@@ -418,11 +418,12 @@ const Game = {
   },
 
   respawn() {
-    const type = G.over.type; G.over = null;
+    const type = G.over.type, stars = G.over.stars; G.over = null;
     if (P.car) { const c = P.car; this.exitCar(true); c.ctl.hb = true; }
     Police.clearWanted();
     G.cars = G.cars.filter(c => !(c.driver === 'police' && c.ai && c.ai.mode === 'chase') && !(c.ai && c.ai.lost) && !c.copOut);
     G.peds = G.peds.filter(p => !p.cop);
+    if (type === 'busted' && World.places.prison) { P.hp = 100; P.armor = 0; P.stun = 0; Jail.start(stars); return; }   // в тюрьму
     const pl = World.places[type === 'busted' ? 'police' : 'hospital'] || World.places.bacon;
     const s = World.nearestTile(pl.x, pl.y, [TL.WALK]);
     P.x = s.x; P.y = s.y; P.hp = 100; P.armor = 0; P.stun = 0; P.vx = P.vy = 0;
@@ -626,6 +627,8 @@ function update(dt) {
   if (G.state === 'minigame') { HJ.update(dt); return; }
   if (G.state === 'garage') { Garage.update(); return; }
   if (G.state === 'shop') { Shop.update(); return; }
+  if (G.state === 'carshop') { CarShop.update(); return; }
+  if (G.state === 'jail') { Jail.update(dt); simWorld(dt); manageSpawns(dt); updateCamera(dt); return; }
 
   if (hit('Escape', 'KeyP')) { G.state = 'pause'; G.pauseMenu = 'main'; G.click = null; if (['uptodate', 'browser', 'error'].includes(Updater.state)) Updater.state = 'idle'; return; }
   if (hit('KeyM', 'Tab')) { G.state = 'map'; return; }
@@ -648,6 +651,7 @@ function update(dt) {
   Admin.tick();
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Garage.near()) { Garage.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Shop.near()) { Shop.open(); return; }
+  if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && CarShop.near()) { CarShop.open(); return; }
   Weapons.update(dt);
   manageSpawns(dt);
   updateCamera(dt);
@@ -676,7 +680,7 @@ function draw() {
     if (!Missions.cur) for (const gv of GIVERS) { const p = World.places[gv.id]; if (p && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, gv.color, 46, gv.letter); }
     for (const sv of SERVICES) {
       const p = World.places[sv.id];
-      if (p && (sv.id.startsWith('paint') || sv.id === 'scrap' || sv.id === 'home' || sv.id === 'lawyer' || sv.id === 'gunshop' || sv.id === 'heli') && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, sv.color, 40, sv.letter);
+      if (p && (sv.id.startsWith('paint') || sv.id === 'scrap' || sv.id === 'home' || sv.id === 'lawyer' || sv.id === 'gunshop' || sv.id === 'heli' || sv.id === 'carshop' || sv.id === 'prison') && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, sv.color, 40, sv.letter);
     }
     const tn = Missions.next();
     if (tn) R3D.marker(tn.x, tn.y, '#7fd4ff', 44);
@@ -690,15 +694,15 @@ function draw() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.state === 'splash') { drawSplash(g); return; }
   if (G.state === 'title') { Title.draw(g); if (G.titleFade > 0) { G.titleFade -= 1 / 60; g.fillStyle = `rgba(0,0,0,${clamp(G.titleFade / 0.6, 0, 1)})`; g.fillRect(0, 0, W, H); } return; }
-  HUD.draw(g);
-  R3D.drawClock(g);
-  Touch.draw(g);
+  if (G.state !== 'carshop') { HUD.draw(g); R3D.drawClock(g); Touch.draw(g); }
   if (G.over) drawOver(g);
   if (G.state === 'dialog' && G.dialog) HUD.drawDialog(g, G.dialog);
   if (G.state === 'phone') Phone.draw(g);
   if (G.state === 'minigame') HJ.draw(g);
   if (G.state === 'garage') Garage.draw(g);
   if (G.state === 'shop') Shop.draw(g);
+  if (G.state === 'carshop') CarShop.draw(g);
+  if (G.state === 'jail') Jail.draw(g);
   if (G.state === 'map') HUD.drawBigMap(g);
   if (G.state === 'pause') drawPause(g);
   if (G.state === 'win') drawWin(g);
@@ -821,6 +825,8 @@ window.androidBack = () => {
   if (G.state === 'splash') { G.splashSkip = true; return true; }
   if (G.state === 'garage') { Garage.close(); return true; }
   if (G.state === 'shop') { Shop.close(); return true; }
+  if (G.state === 'carshop') { CarShop.close(); return true; }
+  if (G.state === 'jail') return true;
   if (G.state === 'minigame') { HJ.close(false); return true; }
   if (G.state === 'title') { if (Title.menu !== 'main') { Title.go('main'); return true; } return false; }
   if (G.state === 'phone') { Phone.back(); return true; }

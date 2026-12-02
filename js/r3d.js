@@ -574,6 +574,17 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       parts.push({ geo: GEO.cylLo, m: M4(x, 12, z, 0, 0, 0, 0.9, 24, 0.9), color: '#eeeeee' });
       parts.push({ geo: GEO.cone, m: M4(x, 26, z, 0, 0, 0, 17, 7, 17), color: hash2(ty, tx) < 0.5 ? '#ff6fa8' : '#3fc8ff' });
     }
+    // тюрьма: вышки по углам и колючая проволока по краю крыши
+    const pr = World.places.prison && this.bInfo.find(o => o.b === World.places.prison.b);
+    if (pr) {
+      for (const [x, z] of [[pr.x0, pr.z0], [pr.x1, pr.z1]]) {
+        parts.push({ geo: GEO.box, m: M4(x, pr.h + 18, z, 0, 0, 0, 5, 36, 5), color: '#5a5a62' });
+        parts.push({ geo: GEO.box, m: M4(x, pr.h + 40, z, 0, 0, 0, 18, 10, 18), color: '#7a7a84' });
+        parts.push({ geo: GEO.cone, m: M4(x, pr.h + 51, z, 0, Math.PI / 4, 0, 14, 10, 14), color: '#3a3a40' });
+      }
+      for (const [x0, z0, x1, z1] of [[pr.x0, pr.z0, pr.x1, pr.z0], [pr.x0, pr.z1, pr.x1, pr.z1], [pr.x0, pr.z0, pr.x0, pr.z1], [pr.x1, pr.z0, pr.x1, pr.z1]])
+        parts.push({ geo: GEO.box, m: M4((x0 + x1) / 2, pr.h + 8, (z0 + z1) / 2, 0, 0, 0, Math.abs(x1 - x0) + 2, 3, Math.abs(z1 - z0) + 2), color: '#9aa0aa' });
+    }
     // Мясокомбинат: гигантская сосиска, корона и трубы
     const fb = World.places.factory && this.bInfo.find(o => o.b === World.places.factory.b);
     if (fb) {
@@ -829,7 +840,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     }
     for (const [p, o] of this.pigMeshes) if (o.seen !== this.frameId) { this.scene.remove(o.root); this.pigMeshes.delete(p); }
     const pl = this.player;
-    pl.root.visible = G.state !== 'title' && G.state !== 'splash' && !P.car;
+    pl.root.visible = G.state !== 'title' && G.state !== 'splash' && G.state !== 'jail' && !P.car;
     if (pl.root.visible) {
       const stun = P.stun > 0;
       this.posePig(pl, P.x, P.y, P.a, stun ? 0 : P.walkT, P.punchT > 0, stun, stun ? G.time * 10 : 0);
@@ -1153,6 +1164,32 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       for (const c of this.chimneys) if (isOnScreen(c.x, c.y, 200))
         FX.add({ type: 'smoke', x: c.x + rand(-4, 4), y: c.y + rand(-4, 4), vx: rand(8, 22), vy: rand(-6, 6), life: 0, max: rand(2.2, 3.2), size: rand(9, 13), grow: 12, c: 170, h: c.h });
     }
+  },
+
+  // витрина автосалона: выбранная машина крутится на подиуме
+  showcase(model, color, x, y, w, h) {
+    if (!this.ok) return;
+    if (!this.shopScene) {
+      const sc = this.shopScene = new THREE.Scene();
+      sc.add(new THREE.HemisphereLight(0xeaf8ff, 0x334455, 1.4));
+      const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(1, 1.5, 1); sc.add(key);
+      const rim = new THREE.DirectionalLight(0x00e0ff, 2.2); rim.position.set(-1, 0.5, -1.2); sc.add(rim);
+      const pod = new THREE.Mesh(GEO.cyl, new THREE.MeshLambertMaterial({ color: '#1a2a38' })); pod.scale.set(60, 3, 60); pod.position.y = -1.5; sc.add(pod);
+      this.shopCam = new THREE.PerspectiveCamera(30, 1, 1, 1000); this.shopMeshes = {};
+    }
+    const sc = this.shopScene;
+    for (const k in this.shopMeshes) this.shopMeshes[k].visible = false;
+    let m = this.shopMeshes[model];
+    if (!m) { m = this.shopMeshes[model] = new THREE.Mesh(CarModel.build(model), [this.colMat(color), this.M.vcol]); sc.add(m); }
+    m.visible = true; m.material = [this.colMat(color), this.M.vcol];
+    m.rotation.y = G.time * 0.6;
+    const L = MODELS[model].l, cam = this.shopCam, dist = L * 2.3 + 40;
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    cam.position.set(dist * 0.8, dist * 0.45, dist * 0.6); cam.lookAt(0, 10, 0);
+    const ren = this.ren;
+    ren.setScissorTest(true); ren.setScissor(x, H - y - h, w, h); ren.setViewport(x, H - y - h, w, h);
+    ren.autoClear = false; ren.setClearColor(0x0d2a3a, 1); ren.clear(true, true); ren.render(sc, cam);
+    ren.setClearColor(0x8fc4f0, 1); ren.autoClear = true; ren.setScissorTest(false); ren.setViewport(0, 0, W, H);
   },
 
   beginFrame() { this.markers.length = 0; this.overlays.length = 0; this.arrowAt = null; },

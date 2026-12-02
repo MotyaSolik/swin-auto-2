@@ -249,6 +249,8 @@ const SERVICES = [
   { id: 'hospital', name: 'Больница', color: '#ff5252', letter: '+' },
   { id: 'police', name: 'Участок ППС', color: '#5b8cff', letter: '★' },
   { id: 'heli', name: 'Вертолётная площадка', color: '#2a6fdb', letter: 'H' },
+  { id: 'carshop', name: 'Автосалон «Хрю-Моторс»', color: '#00e0ff', letter: 'М' },
+  { id: 'prison', name: 'Тюрьма «Свинарник»', color: '#9a9aa8', letter: '⛓' },
 ];
 
 const Missions = {
