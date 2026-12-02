@@ -59,7 +59,7 @@ const Menu = {
   sel: 0, id: '',
 
   rects(items, y0) {
-    const bw = Math.min(480, W - 32), bh = clamp(H * 0.088, 34, 54), gap = bh * 0.18, x = (W - bw) / 2;
+    const bw = Math.min(480, W - 32), bh = Math.min(clamp(H * 0.088, 34, 54), Math.max(26, (H - y0 - 34) / Math.max(1, items.length) / 1.18)), gap = bh * 0.18, x = (W - bw) / 2;
     return items.map((it, i) => Object.assign({}, it, { x, y: y0 + i * (bh + gap), w: bw, h: bh }));
   },
 
@@ -129,6 +129,7 @@ function pauseItems() {
     { label: '▶  Продолжить', hint: 'Esc', act: () => { G.state = 'play'; } },
     { label: '💾  Сохранить игру', act: () => { G.pauseMenu = 'save'; } },
     { label: '📂  Загрузить', act: () => { G.pauseMenu = 'load'; } },
+    { label: '🐞  Сообщить о баге', act: () => Bugs.report() },
     { label: '🎮  Управление', act: () => { G.pauseMenu = 'controls'; } },
     { label: `🎥  Камера в машине: ${({ locked: 'за машиной', fp: 'от первого лица' })[G.camMode] || 'сверху'}`, hint: 'V', act: () => Game.toggleCam() },
     { label: `${Sfx.on ? '🔊' : '🔇'}  Звук: ${Sfx.on ? 'вкл' : 'выкл'}`, hint: 'N', act: () => Sfx.toggle() },
@@ -159,7 +160,7 @@ function drawPause(g) {
   if (G.pauseMenu === 'main') {
     const um = Updater.message();
     if (um) for (const l of wrapText(g, um, Math.min(480, W - 32))) { outlined(g, l, W / 2, y, '#ffd54a', '#000', 4); y += 20 * s + 4; }
-    if (y < H - 8) outlined(g, `${appVersion()} · © ${STUDIO}`, W / 2, y, '#bbb', '#000', 4);
+    if (y < H - 8) outlined(g, `${appVersion()}${BETA ? ' · БЕТА' : ''} · © ${STUDIO}`, W / 2, y, '#bbb', '#000', 4);
   } else if (G.pauseMenu === 'save' && Missions.cur && y < H - 8) {
     outlined(g, 'Сейчас идёт задание — оно не сохранится, придётся взять заново.', W / 2, y, '#ffd54a', '#000', 4);
   }

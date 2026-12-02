@@ -36,6 +36,53 @@ const Roles = {
   },
 };
 
+// ---------- Баг-репорты от тестеров (bugs2): пишут все, читает и удаляет только админ ----------
+const Bugs = {
+  list: [], loading: false, err: '', sel: null,
+  db() { return Roles.db(); },
+  report() {
+    TextInput.ask({
+      title: '🐞 Что сломалось?', max: 300, min: 3, placeholder: 'Опиши баг: что делал и что пошло не так',
+      done: t => {
+        const db = this.db();
+        if (!db) { HUD.toast('⚠ Нет связи — отправь позже'); return; }
+        const o = playerPos();
+        const rep = { m: t, n: String((Account.user && Account.user.nick) || Net.name || 'Гость').slice(0, 20), v: appVersion().replace('Версия ', '').slice(0, 20),
+          x: Math.round(o.x), y: Math.round(o.y), car: P.car ? P.car.model : '', st: Police.stars(), mis: Missions.cur ? Missions.cur.def.title.slice(0, 30) : '',
+          t: firebase.database.ServerValue.TIMESTAMP };
+        if (Account.user) rep.uid = Account.user.uid;
+        db.ref('bugs2').push(rep);
+        HUD.big('СПАСИБО!', 'Отчёт о баге отправлен админу', '#7CFF6B', 2.5); Sfx.jingle(true);
+      },
+    });
+  },
+  async load() {
+    const db = this.db(); if (!db) { this.err = 'Нет связи'; return; }
+    this.loading = true; this.err = '';
+    try {
+      const s = await db.ref('bugs2').once('value'), v = s.val() || {};
+      this.list = Object.keys(v).map(k => Object.assign({ id: k }, v[k])).sort((a, b) => (b.t || 0) - (a.t || 0));
+    } catch (e) { this.err = accError(e); }
+    this.loading = false;
+  },
+  remove(id) { const db = this.db(); if (db) db.ref('bugs2/' + id).remove().catch(e => HUD.toast('⚠ ' + accError(e))); this.list = this.list.filter(b => b.id !== id); },
+  when(t) { const d = new Date(t || 0); return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); },
+  items(Ph) {
+    if (this.sel) {
+      const b = this.sel, it = [];
+      for (const l of (b.m || '').match(/.{1,42}(\s|$)|.{42}/g) || ['']) it.push({ label: l.trim(), act() {} });
+      it.push({ label: `👤 ${b.n} · ${b.v || '?'} · ${this.when(b.t)}`, sub: `x ${b.x}, y ${b.y}${b.car ? ' · ' + b.car : ''}${b.st ? ' · ★' + b.st : ''}${b.mis ? ' · ' + b.mis : ''}`, act() {} });
+      it.push({ label: '🧭 Телепорт на место бага', act: () => { Admin.teleport(b.x, b.y); Ph.close(); } });
+      it.push({ label: '🗑 Удалить отчёт', color: '#7a2a2a', act: () => { this.remove(b.id); this.sel = null; } });
+      it.push({ label: '‹ К списку', act: () => { this.sel = null; } });
+      return it;
+    }
+    const it = [{ label: '🔄 Обновить', sub: this.loading ? 'Загружаю...' : this.err || `Отчётов: ${this.list.length}`, act: () => this.load() }];
+    for (const b of this.list) it.push({ label: '🐞 ' + (b.m || '').slice(0, 34), sub: `${b.n} · ${this.when(b.t)}`, act: () => { this.sel = b; Ph.sel = 0; } });
+    return it;
+  },
+};
+
 const Admin = {
   uid: null,          // uid админа (знают все — нужно, чтобы проверять его команды в онлайне)
   god: false, noCops: false,
@@ -94,6 +141,7 @@ const Admin = {
   // ---------- пункты админ-панели в телефоне ----------
   items(Ph) {
     const it = [
+      { label: `🐞 Баг-репорты${Bugs.list.length ? ' (' + Bugs.list.length + ')' : ''}`, sub: 'Что пишут тестеры', color: '#7a4a10', act: () => { Bugs.sel = null; Bugs.load(); Ph.screen = 'adminBugs'; Ph.sel = 0; } },
       { label: `🛡 Бессмертие: ${this.god ? 'ВКЛ' : 'выкл'}`, sub: 'Здоровье не кончается', act: () => { this.god = !this.god; } },
       { label: `🚓 Без копов: ${this.noCops ? 'ВКЛ' : 'выкл'}`, sub: 'Розыск всегда 0', act: () => { this.noCops = !this.noCops; Police.clearWanted(); } },
       { label: '💰 +$10 000', act: () => { P.money += 10000; Sfx.cash(); } },

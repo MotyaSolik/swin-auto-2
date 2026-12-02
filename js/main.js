@@ -806,6 +806,8 @@ function appVersion() {
   try { if (window.Android && window.Android.version) return 'Версия ' + window.Android.version(); } catch (e) { /* нет моста */ }
   return 'Веб-версия';
 }
+// бета-версия: показываем в паузе и в «Об игре»
+const BETA = true;
 
 function drawOver(g) {
   const o = G.over, k = clamp((3.5 - o.t) * 2, 0, 1);

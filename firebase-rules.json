@@ -46,6 +46,16 @@
         ".write": "auth != null && root.child('nicks2/admin').val() === auth.uid",
         ".validate": "!newData.exists() || (newData.hasChildren(['t']) && newData.child('t').isString() && newData.child('t').val().length <= 20)"
       }
+    },
+    "bugs2": {
+      ".read": "auth != null && root.child('nicks2/admin').val() === auth.uid",
+      ".indexOn": [
+        "t"
+      ],
+      "$id": {
+        ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('nicks2/admin').val() === auth.uid)",
+        ".validate": "!newData.exists() || (newData.hasChildren(['m', 'n', 't']) && newData.child('m').isString() && newData.child('m').val().length <= 300 && newData.child('n').isString() && newData.child('n').val().length <= 20)"
+      }
     }
   }
 }
