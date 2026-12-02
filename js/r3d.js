@@ -214,6 +214,9 @@ const R3D = {
     geoInit();
     const ren = this.ren;
     ren.setClearColor(0x8fc4f0, 1);
+    ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.25;
+    ren.shadowMap.enabled = this.gfx !== 'low';
+    ren.shadowMap.type = this.gfx === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
     this.sky = new THREE.Color('#9fd0ff');
     this.scene.fog = new THREE.Fog(this.sky, 1400, 3600);
@@ -221,7 +224,16 @@ const R3D = {
     this.hemi = new THREE.HemisphereLight(0xeaf4ff, 0x7a6a55, 1.25);
     this.sun = new THREE.DirectionalLight(0xfff0dc, 2.0);
     this.sun.position.set(-0.55, 1, 0.3);
-    this.scene.add(this.hemi, this.sun);
+    // тени от солнца: «коробка» теней ездит за камерой
+    const sm = this.gfx === 'high' ? 2048 : 1024, sc = this.sun.shadow.camera;
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(sm, sm);
+    sc.left = -950; sc.right = 950; sc.top = 950; sc.bottom = -950; sc.near = 10; sc.far = 3000;
+    this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 1.5;
+    this.scene.add(this.sun.target);
+    // вспышка взрыва: свет есть всегда (яркость 0), чтобы шейдеры не пересобирались
+    this.flash = new THREE.PointLight(0xffa040, 0, 520, 1.6);
+    this.scene.add(this.hemi, this.sun, this.flash);
+    this.booms = [];
     this.mats();
     this.buildSky();
     this.buildWater();
@@ -231,6 +243,7 @@ const R3D = {
     this.buildProps();
     this.buildLights();
     this.buildDynamic();
+    this.buildClouds();
     this.player = this.makePig('#1b1b1b', '#ffb3c6', '#c9a227', 'player');
     this.scene.add(this.player.root);
     this.resize();
@@ -246,6 +259,9 @@ const R3D = {
 
   setGfx(q) {
     this.gfx = q;
+    this.ren.shadowMap.enabled = q !== 'low';
+    this.ren.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     try { localStorage.setItem('swinauto2.gfx', q); } catch (e) { /* без хранилища */ }
     this.resize();
   },
@@ -298,6 +314,14 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       pole: L({ color: '#2c2c33' }),
     };
     this.colorMats = new Map();
+  },
+
+  // блестящая краска машин (блики от солнца и фонарей)
+  paintMat(c) {
+    this.paintMats = this.paintMats || new Map();
+    let m = this.paintMats.get(c);
+    if (!m) { m = new THREE.MeshPhongMaterial({ color: c, specular: '#666666', shininess: 70 }); this.paintMats.set(c, m); }
+    return m;
   },
 
   colMat(c) {
@@ -362,7 +386,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
 
   buildWater() {
     const M = World.N * T;
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), new THREE.MeshLambertMaterial({ color: '#2b78bd' }));
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), new THREE.MeshPhongMaterial({ color: '#2b78bd', specular: '#9fc8ff', shininess: 90 }));
+    w.receiveShadow = true;
     w.rotation.x = -Math.PI / 2; w.position.set(M / 2, -5, M / 2);
     this.scene.add(w);
     // блики волн
@@ -393,6 +418,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, an);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(CT * T, CT * T), new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 }));
+      mesh.receiveShadow = true;
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set((cx + 0.5) * CT * T, 0, (cy + 0.5) * CT * T);
       this.scene.add(mesh);
@@ -478,7 +504,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3));
       if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(A.u, 2));
       g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, mat); this.scene.add(m); return m;
+      const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); return m;
     };
     mk(W_, this.M.walls, true);
     mk(R_, this.M.roofs, false);
@@ -521,6 +547,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       crowns.setColorAt(i * 2, c.set(t.c < 0.5 ? '#2f7a33' : '#3a8a3a'));
       crowns.setColorAt(i * 2 + 1, c.set(t.c < 0.5 ? '#43993f' : '#52a84a'));
     });
+    trunks.castShadow = crowns.castShadow = true; crowns.receiveShadow = true;
     this.scene.add(trunks, crowns);
   },
 
@@ -598,7 +625,9 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
         (this.chimneys = this.chimneys || []).push({ x, y: z, h: top + 92 });
       }
     }
-    this.scene.add(new THREE.Mesh(mergeParts(parts), this.M.vcol));
+    const props = new THREE.Mesh(mergeParts(parts), this.M.vcol); props.castShadow = props.receiveShadow = true;
+    this.scene.add(props);
+    this.buildCurbs();
     this.buildShips();
     this.buildNight();
   },
@@ -712,7 +741,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     let o = this.carMeshes.get(c);
     if (!o) {
       const geo = CarModel.build(c.model);
-      const mesh = new THREE.Mesh(geo, [this.colMat(c.color), this.M.vcol]);
+      const mesh = new THREE.Mesh(geo, [this.paintMat(c.color), this.M.vcol]);
+      mesh.castShadow = true;
       mesh.rotation.order = 'YXZ';
       o = { mesh, color: c.color, wreck: false };
       if (c.model === 'heli') {
@@ -747,8 +777,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       const o = this.carMesh(c), m = o.mesh;
       m.visible = true;
       const wreck = c.state === 'wreck';
-      if (wreck !== o.wreck) { o.wreck = wreck; m.material = wreck ? [this.M.wreck, this.M.wreckV] : [this.colMat(c.color), this.M.vcol]; }
-      else if (!wreck && o.color !== c.color) { o.color = c.color; m.material = [this.colMat(c.color), this.M.vcol]; }
+      if (wreck !== o.wreck) { o.wreck = wreck; m.material = wreck ? [this.M.wreck, this.M.wreckV] : [this.paintMat(c.color), this.M.vcol]; }
+      else if (!wreck && o.color !== c.color) { o.color = c.color; m.material = [this.paintMat(c.color), this.M.vcol]; }
       // крен в повороте и «клевок» при торможении
       const sp = c.speed, roll = clamp(-(c.av || 0) * sp * 0.00012, -0.07, 0.07);
       o.roll = lerp(o.roll || 0, roll, 0.2);
@@ -778,6 +808,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
   makePig(shirt, skin, hat, kind) {
     const root = new THREE.Group();
     const body = new THREE.Mesh(PigModel.body(shirt, skin, hat, kind), this.M.vcol);
+    body.castShadow = true;
     root.add(body);
     const sk = this.colMat(skin), pants = this.colMat(kind === 'player' ? '#2a2a30' : shade(shirt, -0.25)), sh = this.colMat(shirt);
     const limb = (x, y, z, r, len, mat) => { const m = new THREE.Mesh(GEO.limb, mat); m.position.set(x, y, z); m.scale.set(r, len, r); root.add(m); return m; };
@@ -843,6 +874,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
   },
 
   shadow(x, y, l, w, a, h = 0) {
+    if (this.ren.shadowMap.enabled && !this.forceBlob) return;   // есть настоящие тени
     const s = this.shadows;
     if (s.count >= 260) return;
     s.setMatrixAt(s.count++, M4(x + 3, h + 0.6, y + 3, 0, -a, 0, l, 1, w));
@@ -984,6 +1016,12 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     this.placeMarkers();
     this.shadows.instanceMatrix.needsUpdate = true;
     this.ambient(dt);
+    this.updateBooms(dt);
+    if (this.ren.shadowMap.enabled) {   // тени — вокруг того места, куда смотрит камера
+      const f = this.camFocus || this.cam.position, d = this.sunDir || new THREE.Vector3(-0.5, 1, 0.3).normalize();
+      this.sun.target.position.set(Math.round(f.x / 16) * 16, 0, Math.round(f.z / 16) * 16);
+      this.sun.position.copy(this.sun.target.position).addScaledVector(d, 1500);
+    }
     this.dayNight();
     this.updatePoliceHeli(dt);
     if (this.waveTex) { this.waveTex.offset.x = G.time * 0.004; this.waveTex.offset.y = Math.sin(G.time * 0.3) * 0.01; }
@@ -1069,12 +1107,13 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     this.nightK = night;
     this.nightU.value = THREE.MathUtils.smoothstep(night, 0.35, 0.85);
     const ang = (h - 6) / 12 * Math.PI;
-    this.sun.position.set(Math.cos(ang) * -0.8, Math.max(0.25, Math.abs(Math.sin(ang))), 0.35);
+    this.sunDir = (this.sunDir || new THREE.Vector3()).set(Math.cos(ang) * -0.8, Math.max(0.42, Math.abs(Math.sin(ang)) * 0.9), -0.5).normalize();
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 1500);
     this.sunCol.copy(C.white).lerp(C.dusk, dusk * 0.8);
     if (sunA < 0) this.sunCol.lerp(C.moon, night);   // ночью светит луна
     this.sun.color.copy(this.sunCol);
-    this.sun.intensity = 0.35 + 1.75 * day;
-    this.hemi.intensity = 0.5 + 0.75 * day;
+    this.sun.intensity = 0.35 + 2.5 * day;
+    this.hemi.intensity = 0.45 + 0.3 * day;
     this.hemi.color.copy(C.hemiDay).lerp(C.hemiNight, night);
     this.skyTint.setRGB(1, 1, 1).lerp(C.skyDusk, dusk * 0.7).lerp(C.skyNight, night * 0.92);
     this.skyMesh.material.color.copy(this.skyTint);
@@ -1141,6 +1180,59 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     const w = g.measureText(t).width + 22, x = W / 2, y = 8;
     g.fillStyle = 'rgba(0,0,0,0.45)'; rrect(g, x - w / 2, y, w, 24, 12); g.fill();
     g.fillStyle = night ? '#bcd0ff' : '#ffe08a'; g.fillText(t, x, y + 17);
+  },
+
+  // бордюры вдоль дорог
+  buildCurbs() {
+    const parts = [], N = World.N;
+    for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
+      if (World.type(tx, ty) !== TL.WALK) continue;
+      for (const [dx, dy] of DIRV) {
+        if (World.type(tx + dx, ty + dy) !== TL.ROAD) continue;
+        const cx = (tx + 0.5 + dx * 0.47) * T, cz = (ty + 0.5 + dy * 0.47) * T;
+        parts.push({ geo: GEO.box, m: M4(cx, 1.3, cz, 0, 0, 0, dx ? 4 : T, 2.6, dy ? 4 : T), color: '#c9c8c0' });
+      }
+    }
+    const m = new THREE.Mesh(mergeParts(parts), this.M.vcol); m.receiveShadow = true;
+    this.scene.add(m);
+  },
+
+  // облака высоко над городом (видно с камеры за машиной и в меню)
+  buildClouds() {
+    const parts = [], R = mulberry32(11), M = World.N * T;
+    for (let k = 0; k < 26; k++) {
+      const cx = -1500 + R() * (M + 3000), cz = -1500 + R() * (M + 3000), y = 1500 + R() * 500, s = 120 + R() * 160;
+      for (let i = 0; i < 5; i++) parts.push({ geo: GEO.sphLo, m: M4(cx + (i - 2) * s * 0.55, y + R() * s * 0.25, cz + (R() - 0.5) * s * 0.5, 0, 0, 0, s * (0.6 + R() * 0.4), s * 0.42, s * 0.55), color: '#ffffff' });
+    }
+    this.clouds = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8899aa', transparent: true, opacity: 0.92, fog: false }));
+    this.scene.add(this.clouds);
+  },
+
+  // ---------- 3D-взрывы: огненный шар, дым, ударная волна, вспышка света ----------
+  boom(x, y, h = 8, big = 1) {
+    if (!this.ok) return;
+    const fire = new THREE.Mesh(GEO.sph, new THREE.MeshBasicMaterial({ color: '#ffb040', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    const core = new THREE.Mesh(GEO.sph, new THREE.MeshBasicMaterial({ color: '#fff3c0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    const smoke = new THREE.Mesh(GEO.sph, new THREE.MeshLambertMaterial({ color: '#2a2a2a', transparent: true, depthWrite: false }));
+    const ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    for (const m of [fire, core, smoke]) m.position.set(x, h, y);
+    ring.position.set(x, Math.max(1.5, h - 6), y);
+    this.scene.add(smoke, fire, core, ring);
+    this.booms.push({ fire, core, smoke, ring, t: 0, big });
+    this.flash.position.set(x, h + 30, y); this.flashT = 0.6 * big;
+  },
+  updateBooms(dt) {
+    for (let i = this.booms.length - 1; i >= 0; i--) {
+      const b = this.booms[i]; b.t += dt;
+      const k = b.t / 1.6, B = b.big;
+      b.fire.scale.setScalar((18 + 50 * Math.min(1, b.t * 3)) * B); b.fire.material.opacity = Math.max(0, 0.9 - k * 1.6);
+      b.core.scale.setScalar((10 + 26 * Math.min(1, b.t * 4)) * B); b.core.material.opacity = Math.max(0, 1 - k * 3);
+      b.smoke.scale.setScalar((20 + 70 * k) * B); b.smoke.position.y += dt * 30; b.smoke.material.opacity = Math.max(0, 0.75 * Math.min(1, b.t * 3) * (1 - k));
+      b.ring.scale.set((20 + 220 * Math.min(1, b.t * 1.5)) * B, 1, (20 + 220 * Math.min(1, b.t * 1.5)) * B); b.ring.material.opacity = Math.max(0, 0.7 - b.t * 1.2);
+      if (b.t > 1.6) { for (const m of [b.fire, b.core, b.smoke, b.ring]) { this.scene.remove(m); m.material.dispose(); } this.booms.splice(i, 1); }
+    }
+    this.flashT = Math.max(0, (this.flashT || 0) - dt);
+    this.flash.intensity = this.flashT > 0 ? 60000 * this.flashT : 0;
   },
 
   // маяк крутит луч, трубы Мясокомбината дымят

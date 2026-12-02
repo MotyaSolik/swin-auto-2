@@ -15,13 +15,14 @@ const FX = {
       this.add({ type: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: rand(0.15, 0.4), size: 2 });
     }
   },
-  explosion(x, y) {
+  explosion(x, y, h = 0) {
+    if (window.R3D && R3D.ok) R3D.boom(x, y, 8 + h, h > 20 ? 1.3 : 1);
     this.add({ type: 'ring', x, y, vx: 0, vy: 0, life: 0, max: 0.5, size: 10 });
     for (let i = 0; i < 26; i++) {
       const a = rand(0, TAU), s = rand(40, 240);
-      this.add({ type: 'fire', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: rand(0.4, 0.9), size: rand(10, 20), grow: -10 });
+      this.add({ type: 'fire', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: rand(0.4, 0.9), size: rand(10, 20), grow: -10, h });
     }
-    for (let i = 0; i < 14; i++) this.smoke(x + rand(-20, 20), y + rand(-20, 20), true);
+    for (let i = 0; i < 14; i++) { this.smoke(x + rand(-20, 20), y + rand(-20, 20), true); G.parts[G.parts.length - 1].h = h; }
     for (let i = 0; i < 10; i++) {
       const a = rand(0, TAU), s = rand(120, 320);
       this.add({ type: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: rand(0.6, 1.2), size: rand(3, 6), rot: rand(0, TAU) });

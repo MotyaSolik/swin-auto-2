@@ -75,6 +75,7 @@ function stepHeli(c, dt) {
   const hitH = Math.max(World.heightAt(nx, ny), World.heightAt(nx + ca * m.l * 0.45, ny + sa * m.l * 0.45));
   if (hitH > c.alt + 1) {   // врезался в стену
     const imp = Math.hypot(c.vx, c.vy);
+    if (imp > 230 && c.state === 'ok') { heliCrash(c); return; }
     if (imp > 100) { damageCar(c, imp * 0.06); Sfx.crash(imp / 900); FX.sparks(nx, ny, 6); }
     c.vx *= -0.3; c.vy *= -0.3;
   } else { c.x = nx; c.y = ny; }
@@ -84,6 +85,21 @@ function stepHeli(c, dt) {
   const tx = Math.floor(c.x / T), ty = Math.floor(c.y / T);
   if (!air && c.state === 'ok' && (World.type(tx, ty) === TL.WATER || c.x > M || c.x < 0 || c.y < 0 || c.y > M)) { damageCar(c, 999); if (c === P.car) HUD.say('Буль! Вертолёты не плавают.', '#7fd4ff', 2.5); }
   c.slip = 0;
+}
+
+// вертолёт на скорости влетел в дом: взрыв, урон только вертолёту, пилот катапультируется
+function heliCrash(c) {
+  const pilot = c === P.car;
+  c.vx *= -0.15; c.vy *= -0.15;
+  explode(c, true);
+  G.cam.shake = 16;
+  if (pilot) {
+    const s = World.nearestTile(c.x, c.y, [TL.WALK, TL.ROAD, TL.PARK, TL.SAND, TL.LOT]);
+    c.driver = null; P.car = null; Radio.exit();
+    P.x = s.x; P.y = s.y; P.vx = P.vy = 0; P.stun = 1.4;
+    HUD.big('КАТАПУЛЬТА!', 'Хрюкоптер взорвался, а свинка спаслась на парашюте', '#ffb040', 3.5);
+  }
+  Dodo.news('Вертолёт врезался в дом в Порт-Окороке. Дом цел, вертолёт — нет. Пилот спасся на парашюте.');
 }
 
 function stepCar(c, dt) {
@@ -238,12 +254,14 @@ function bailOut(c, panic) {
   return p;
 }
 
-function explode(c) {
+function explode(c, noSplash) {
   c.state = 'wreck'; c.hp = 0; c.burn = 0; c.siren = false;
-  FX.explosion(c.x, c.y); Sfx.boom();
+  FX.explosion(c.x, c.y, c.alt || 0); Sfx.boom();
   const o = playerPos();
   G.cam.shake = Math.max(G.cam.shake, clamp(18 - dist(c.x, c.y, o.x, o.y) / 40, 0, 18));
   if (c.driver && c.driver !== 'player') c.driver = null;
+  if (noSplash) return;   // взрыв вертолёта о дом: урон только ему самому
+  if ((c.alt || 0) > 30) { if (P.car === c) Game.wasted('Вертолёт взорвался вместе с тобой'); return; }
   for (const k of G.cars) {
     if (k === c) continue;
     const d = dist(k.x, k.y, c.x, c.y);
