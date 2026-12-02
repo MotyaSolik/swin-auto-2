@@ -8,6 +8,7 @@ const PHONE_APPS = [
   { id: 'ach', name: 'Достижения', icon: '🏆', color: '#e0a82e' },
   { id: 'dodo', name: 'Dodo', icon: '🦤', color: '#ff7a1a' },
   { id: 'online', name: 'Онлайн', icon: '🌐', color: '#2fa4ff' },
+  { id: 'delivery', name: 'Доставка', icon: '🚚', color: '#00acc1' },
   { id: 'admin', name: 'Админ', icon: '🛡', color: '#d83030' },
   { id: 'settings', name: 'Настройки', icon: '⚙️', color: '#8a8296' },
 ];
@@ -105,6 +106,7 @@ const Phone = {
   items() {
     switch (this.screen) {
       case 'home': return phoneApps().map(a => ({ label: a.name, icon: a.icon, color: a.color, badge: a.id === 'sms' ? this.unread : a.id === 'dodo' ? Dodo.unread() : 0, act: () => this.app(a.id) }));
+      case 'delivery': return Delivery.items();
       case 'admin': return Admin.me() ? Admin.items(this) : [];
       case 'adminCars': return Admin.carItems(this);
       case 'adminStory': return Admin.storyItems(this);
@@ -478,7 +480,7 @@ const Phone = {
       g.fillText(a ? a.icon : '⌂', cx, cy + 1); g.textBaseline = 'alphabetic';
     }
     // заголовок
-    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', admin: '🛡 Админ', adminCars: '🛡 Машина', adminStory: '🛡 Миссии', adminRole: '🏷 Роль', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
+    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', delivery: '🚚 Хрю-Доставка', admin: '🛡 Админ', adminCars: '🛡 Машина', adminStory: '🛡 Миссии', adminRole: '🏷 Роль', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
     const titleFix = this.screen === 'keypad' ? (this.keypadFor === 'dodo' ? 'ID в Dodo' : 'Код комнаты') : null;
     g.textAlign = 'left'; g.font = `${fs * 1.2}px ${FONT}`; g.fillStyle = '#ffffff';
     g.fillText(titleFix || title, sx + 40, sy + sh * 0.09);

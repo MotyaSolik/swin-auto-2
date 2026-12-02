@@ -99,6 +99,35 @@ const CARSHOP = [
 ];
 const SHOP_COLORS = ['#d23c3c', '#2e6fd1', '#e8e8e8', '#26282c', '#f0c419', '#7d4ad1', '#e67e22', '#1fa37a', '#ff8fb1', '#00acc1'];
 
+// ---------- Приложение «Хрю-Доставка»: машина из салона прямо в твой гараж (+$200) ----------
+const DELIVERY_FEE = 200;
+const Delivery = {
+  items() {
+    const g = G.garage, it = [];
+    if (!g.owned) return [{ label: '🏠 Сначала купи гараж', sub: 'Метка «Д» на карте · ' + fmtMoney(Garage.PRICE), act() {} }];
+    const full = g.cars.length >= Garage.SLOTS;
+    it.push({ label: `🅿 Гараж: ${g.cars.length}/${Garage.SLOTS}`, sub: full ? 'Мест нет — забери машину из гаража' : `Доставка +${fmtMoney(DELIVERY_FEE)} к цене`, act() {} });
+    for (const c of CARSHOP) {
+      const price = c.price + DELIVERY_FEE, m = MODELS[c.m];
+      it.push({ label: (c.m === 'heli' ? '🚁 ' : '🚗 ') + m.name, sub: fmtMoney(price) + (full ? ' · мест нет' : P.money < price ? ' · не хватает' : ''),
+        act: () => this.order(c, price) });
+    }
+    return it;
+  },
+  order(c, price) {
+    const g = G.garage;
+    if (g.cars.length >= Garage.SLOTS) { HUD.toast('🅿 В гараже нет мест'); return; }
+    if (P.money < price) { HUD.toast('💸 Не хватает ' + fmtMoney(price - P.money)); return; }
+    P.money -= price; Sfx.cash();
+    const color = c.m === 'taxi' || c.m === 'police' || c.m === 'sausage' ? new Car(c.m, 0, 0, 0).color : pick(SHOP_COLORS);
+    g.cars.push({ model: c.m, color });
+    Ach.set('garagefull', g.cars.length);
+    HUD.toast(`🚚 ${MODELS[c.m].name} едет в твой гараж`);
+    setTimeout(() => Phone.sms('Хрю-Доставка', `Твой «${MODELS[c.m].name}» стоит в гараже (метка «Д»). Спасибо, что выбрали «Хрю-Моторс»!`), 2500);
+    Save.save();
+  },
+};
+
 const CarShop = {
   sel: 0, col: 0, scroll: 0,
   place() { return World.places.carshop; },
