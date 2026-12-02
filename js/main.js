@@ -684,6 +684,7 @@ function update(dt) {
   Dodo.visit();
   Dodo.tick(dt);
   Admin.tick();
+  Maxim.tick(dt);
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Garage.near()) { Garage.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Shop.near()) { Shop.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && CarShop.near()) { CarShop.open(); return; }

@@ -402,3 +402,36 @@ const Missions = {
     }
   },
 };
+
+// ---------- Максим Фембой — самый стильный свин Порт-Окорока ----------
+// Гуляет у Игротеки, здоровается, раздаёт комплименты; если его обидеть — обижается, но не сильно.
+const MAXIM_HELLO = ['Привет, красавчик! 💅', 'Я — Максим. Самый стильный свин Порт-Окорока!', 'Новый образ? Тебе идёт!', 'Колбасный Король? Фу, у него ужасный вкус.',
+  'Розовый — это не цвет, это настроение 💖', 'Видел мой бантик? Ручная работа!', 'Тётя Ветчина говорит, ты крутой. Верю!', 'Подвези до салона красоты, а?'];
+const MAXIM_HIT = ['Эй! Это же кашемир!', 'Не трогай причёску!', 'Фу, как грубо 💔', 'Я всё расскажу тёте Ветчине!'];
+const Maxim = {
+  p: null, talkT: 0, spawnT: 0,
+  home() { return World.places.arcade || World.places.bacon; },
+  tick(dt) {
+    const h = this.home(); if (!h) return;
+    const o = playerPos();
+    if (!this.p || this.p.dead) {
+      this.p = null; this.spawnT -= dt;
+      if (this.spawnT > 0 || d2(o.x, o.y, h.x, h.y) > 1300 * 1300) return;
+      const s = World.nearestTile(h.x + 60, h.y + 40, [TL.WALK]);
+      const p = spawnPed(s.x, s.y); if (!p) return;
+      p.shirt = '#ff8fc0'; p.skin = '#f9c0cb'; p.hat = '#c792ff'; p.vip = 'maxim'; p.mission = true; p.maxHp = p.hp = 160;
+      this.p = p; this.spawnT = 20;
+      return;
+    }
+    const p = this.p;
+    // не уходит далеко от Игротеки
+    if (d2(p.x, p.y, h.x, h.y) > 500 * 500 && p.state === 'walk') { p.fx = h.x - p.x; p.fy = h.y - p.y; }
+    this.talkT -= dt;
+    if (p.state !== 'down' && this.talkT <= 0 && d2(p.x, p.y, o.x, o.y) < 90 * 90) {
+      this.talkT = 9;
+      p.sayIt(p.angry > 0 ? pick(MAXIM_HIT) : pick(MAXIM_HELLO));
+      if (!G.stats.maxim) { G.stats.maxim = 1; HUD.toast('💅 Ты познакомился с Максимом Фембоем'); }
+    }
+    if (p.hp < p.maxHp && p.state !== 'down' && Math.random() < 0.01) p.sayIt(pick(MAXIM_HIT));
+  },
+};

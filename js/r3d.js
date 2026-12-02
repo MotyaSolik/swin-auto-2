@@ -216,6 +216,13 @@ const PigModel = {
       S(GEO.box, M4(6.4, 24.6, 0, 0, 0, 0, 1.3, 2.1, 8.4), '#0d0d0f');              // очки
       S(new THREE.TorusGeometry(5.2, 0.55, 6, 18), M4(1.3, 17.2, 0, Math.PI / 2, 0, 0.25), '#ffd54a'); // цепь
     }
+    if (kind === 'maxim') {   // бантик и блёстки
+      S(GEO.sphLo, M4(0.5, 29.2, 0, 0, 0, 0, 1.5, 1.4, 1.5), '#ff3d8b');
+      for (const z of [-1, 1]) S(GEO.cone, M4(0.5, 29.2, z * 2.6, z * Math.PI / 2, 0, 0, 2.2, 4, 1.2), '#ff3d8b');
+      for (const z of [-1, 1]) S(GEO.sphLo, M4(6.6, 25.4, z * 2.5, 0, 0, 0, 0.9, 0.25, 1.1), '#3a1030');   // реснички
+      S(GEO.torus, M4(1.2, 17.6, 0, Math.PI / 2, 0, 0.2, 5.1, 5.1, 2), '#ffffff');   // жемчужное ожерелье
+      hat = null;
+    }
     if (hat) {
       if (kind === 'cop') {
         S(GEO.cyl, M4(1, 28.4, 0, 0, 0, 0, 5.4, 3.2, 5.4), hat);
@@ -881,7 +888,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       if (!isOnScreen(p.x, p.y, 60)) { const o = this.pigMeshes.get(p); if (o) { o.root.visible = false; o.seen = this.frameId; } continue; }
       let o = this.pigMeshes.get(p);
       if (!o) {
-        o = this.makePig(p.shirt, p.skin, p.cop ? '#1d3d8f' : p.hat, p.cop ? 'cop' : 'ped');
+        o = this.makePig(p.shirt, p.skin, p.cop ? '#1d3d8f' : p.hat, p.cop ? 'cop' : p.vip === 'maxim' ? 'maxim' : 'ped');
         this.scene.add(o.root); this.pigMeshes.set(p, o);
       }
       o.seen = this.frameId;
@@ -1450,6 +1457,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
         if (pd.angry > 0) { g.font = `bold 14px ${FONT}`; g.textAlign = 'center'; outlined(g, '💢', top.x, top.y - 10, '#ff4040', '#000', 2); }
         g.globalAlpha = 1;
       }
+      if (pd.vip === 'maxim') { g.font = `bold 13px ${FONT}`; g.textAlign = 'center'; outlined(g, '💅 Максим Фембой', top.x, top.y - 12, '#ff8fc0', '#000', 3); }
       if (pd.special === 'wait') {
         const kk = Math.sin(G.time * 8) > 0;
         g.font = `bold 15px ${FONT}`; g.textAlign = 'center'; outlined(g, kk ? '✋' : 'Такси!', top.x, top.y - 12, '#ffd23f', '#000', 3);
