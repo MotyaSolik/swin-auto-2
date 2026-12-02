@@ -150,6 +150,23 @@ const Title = {
           { icon: '‹', label: 'Назад', back: true, act: () => this.go('main') },
         ];
       }
+      case 'account': {
+        const u = Account.user, it = [];
+        if (!u) {
+          it.push({ icon: '🔑', label: 'Войти', sub: 'Почта и пароль', accent: true, act: () => Account.login() });
+          it.push({ icon: '✨', label: 'Регистрация', sub: 'Ник, почта, пароль', act: () => Account.register() });
+          it.push({ icon: '❓', label: 'Забыл пароль', sub: 'Пришлём письмо для сброса', act: () => Account.forgot() });
+        } else if (!u.verified) {
+          it.push({ icon: '✅', label: 'Я подтвердил почту', sub: 'Нажми после ссылки из письма', accent: true, act: () => Account.checkVerified() });
+          it.push({ icon: '📨', label: 'Отправить письмо ещё раз', sub: u.email, act: () => Account.resend() });
+          it.push({ icon: '🚪', label: 'Выйти из аккаунта', act: () => Account.logout() });
+        } else {
+          it.push({ icon: '🐷', label: u.nick, sub: u.email + ' · подтверждена ✓', disabled: true, act() {} });
+          it.push({ icon: '🚪', label: 'Выйти из аккаунта', act: () => Account.logout() });
+        }
+        it.push({ icon: '‹', label: 'Назад', back: true, act: () => this.go('main') });
+        return it;
+      }
       case 'ach': case 'about':
         return [{ icon: '‹', label: 'Назад', back: true, act: () => this.go('main') }];
     }
@@ -157,6 +174,7 @@ const Title = {
     if (auto) it.push({ id: 'cont', icon: '▶', label: 'Продолжить', sub: Save.describe(auto), accent: true, act: () => Game.start(auto) });
     it.push({ id: 'new', icon: '🐷', label: 'Новая игра', sub: 'Порт-Окорок и Колбасный Король', act: () => { if (auto) this.go('confirm'); else Game.start(null); } });
     if (SLOTS.some(s => s !== 'auto' && Save.read(s))) it.push({ id: 'load', icon: '📂', label: 'Загрузить', sub: 'Слоты сохранений', act: () => this.go('load') });
+    it.push({ id: 'account', icon: '👤', label: 'Аккаунт', sub: Account.status(), act: () => { Account.msg = ''; this.go('account'); } });
     it.push({ id: 'settings', icon: '⚙️', label: 'Настройки', sub: 'Звук, графика, камера, управление', act: () => this.go('settings') });
     it.push({ id: 'ach', icon: '🏆', label: 'Достижения', sub: this.achLine(auto), act: () => this.go('ach') });
     it.push({ id: 'about', icon: 'ℹ️', label: 'Об игре', sub: 'Кто всё это натворил', act: () => this.go('about') });
@@ -223,7 +241,7 @@ const Title = {
     // логотип
     logo(g, L.pad + 4, L.logoY, L.logoS, 'left');
     g.textAlign = 'left'; g.font = `${Math.max(12, L.logoS * 0.24)}px ${FONT}`;
-    const sub = { main: 'Порт-Окорок. Колбасный Король. Теперь в 3D.', load: 'ЗАГРУЗИТЬ ИГРУ', confirm: 'НАЧАТЬ ЗАНОВО?', settings: 'НАСТРОЙКИ', ach: 'ДОСТИЖЕНИЯ', about: 'ОБ ИГРЕ' }[this.menu];
+    const sub = { main: 'Порт-Окорок. Колбасный Король. Теперь в 3D.', load: 'ЗАГРУЗИТЬ ИГРУ', confirm: 'НАЧАТЬ ЗАНОВО?', settings: 'НАСТРОЙКИ', ach: 'ДОСТИЖЕНИЯ', about: 'ОБ ИГРЕ', account: 'АККАУНТ' }[this.menu];
     outlined(g, sub, L.pad + 6, L.logoY + L.logoS * 0.95, this.menu === 'main' ? '#ffe7a3' : '#ff8fc0', '#000', 5);
     // карточки
     R.forEach((b, i) => this.card(g, b, i === this.sel, L));
@@ -334,6 +352,13 @@ const Title = {
       const y = box(h) + 34 * s;
       head('🏆 ' + this.achLine(auto), y, '#ffd54a');
       bar(y + 30 * s, ACH.filter(x => auto && auto.ach && auto.ach[x.id]).length / ACH.length, '#ffd54a', 'Собери все!');
+    } else if (id === 'account') {
+      h = Math.min(ph, 150 * s);
+      const y = box(h) + 34 * s;
+      head(Account.user ? '👤 ' + Account.user.nick : '👤 Аккаунт', y);
+      const msg = Account.msg || (Account.user ? (Account.user.verified ? 'Ник закреплён за тобой и виден друзьям в онлайне.' : 'Мы отправили письмо. Открой ссылку из него.') : 'Аккаунт закрепляет твой ник в онлайне. Нужна почта — придёт письмо.');
+      g.font = `${Math.round(13 * s + 3)}px ${FONT}`; g.fillStyle = Account.msg ? (Account.msgOk ? '#9dff8a' : '#ff8a8a') : '#eee';
+      wrapText(g, msg, pw - 36 * s).slice(0, 4).forEach((l, i) => g.fillText(l, x0 + 18 * s, y + 28 * s + i * 20 * s));
     } else if (id === 'about') {
       h = Math.min(ph, 100 * s);
       const y = box(h) + 34 * s;

@@ -51,6 +51,20 @@
           }
         }
       }
+    },
+    "nicks2": {
+      "$nick": {
+        ".read": true,
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+        ".validate": "newData.isString() && $nick.length >= 3 && $nick.length <= 16"
+      }
+    },
+    "users2": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['nick']) && newData.child('nick').isString() && newData.child('nick').val().length <= 16"
+      }
     }
   }
 }

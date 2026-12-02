@@ -574,6 +574,7 @@ function navTarget() { return Missions.target() || Phone.waypoint; }
 
 function askNick() {
   if (!Net.init()) return;
+  if (Account.user && Account.user.verified) { HUD.toast('🔒 Ник закреплён за аккаунтом: ' + Account.user.nick); return; }
   TextInput.ask({
     title: 'Твой ник', value: Net.name, max: 16, min: 2,
     check: t => Net.nameError(t), extra: { label: '🎲', fn: () => { Net.rerollName(); return Net.name; } },
