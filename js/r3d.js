@@ -905,7 +905,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     }
     for (const [p, o] of this.pigMeshes) if (o.seen !== this.frameId) { this.scene.remove(o.root); this.pigMeshes.delete(p); }
     const pl = this.player;
-    pl.root.visible = G.state !== 'title' && G.state !== 'splash' && G.state !== 'jail' && !P.car;
+    pl.root.visible = G.state !== 'title' && G.state !== 'splash' && G.state !== 'jail' && !P.car && !this.fp;
     if (pl.root.visible) {
       const stun = P.stun > 0;
       this.posePig(pl, P.x, P.y, P.a, stun ? 0 : P.walkT, P.punchT > 0, stun, stun ? G.time * 10 : 0);
@@ -957,6 +957,13 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       const oa = t * 2.2 + 1.2, R = 620;
       pos = V3(fx + Math.cos(oa) * R, fy + Math.sin(oa) * R, 330 + Math.sin(t * 3) * 60);
       fogN = 900; fogF = 2900;
+    } else if (G.camMode === 'fp' && !P.car && G.state !== 'jail') {
+      // пешком от первого лица: глаза свинки, лёгкое покачивание при ходьбе
+      const ca = Math.cos(P.a), sa = Math.sin(P.a), bob = Math.sin(P.walkT * 12) * (P.vx || P.vy ? 0.8 : 0);
+      this.chase = true; this.fp = true;
+      pos = V3(P.x + ca * 4, P.y + sa * 4, 25 + bob);
+      focus = V3(P.x + ca * 200, P.y + sa * 200, 18);
+      fogN = 600; fogF = 1700;
     } else if (G.camMode === 'fp' && P.car) {
       // вид от первого лица: глаза водителя, видно капот и дорогу
       const car = P.car, E = { sports: [0.05, 12], pickup: [0.14, 15.5], van: [0.26, 18], sausage: [0.26, 18], truck: [0.32, 20], heli: [0.24, 19] }[car.model] || [0.05, 14];
@@ -1006,7 +1013,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     const o = playerPos();
     this.cut.cam.copy(cam.position);
     this.cut.focus.set(o.x, 12 + (o.alt || 0), o.y);
-    this.cut.on.value = G.state === 'title' || G.state === 'splash' ? 0 : 1;
+    this.cut.on.value = G.state === 'title' || G.state === 'splash' || this.fp ? 0 : 1;   // от первого лица просвет в домах не нужен
     this.computeView();
   },
 
@@ -1346,6 +1353,24 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
 
   beginFrame() { this.markers.length = 0; this.overlays.length = 0; this.arrowAt = null; },
 
+  // пешком от первого лица: прицел и копытца (бьют при ударе)
+  drawHooves(g) {
+    const s = Math.min(W, H) / 400, punch = P.punchT > 0, bob = Math.sin(P.walkT * 12) * 6 * s;
+    g.save();
+    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(W / 2 - 9, H / 2); g.lineTo(W / 2 - 3, H / 2); g.moveTo(W / 2 + 3, H / 2); g.lineTo(W / 2 + 9, H / 2);
+    g.moveTo(W / 2, H / 2 - 9); g.lineTo(W / 2, H / 2 - 3); g.moveTo(W / 2, H / 2 + 3); g.lineTo(W / 2, H / 2 + 9); g.stroke();
+    const hoof = (x, y, r) => {
+      g.fillStyle = '#1b1b1b'; g.beginPath(); g.ellipse(x, y + r * 1.3, r * 0.95, r * 1.4, 0, 0, TAU); g.fill();   // рукав
+      g.fillStyle = '#ffb3c6'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+      g.fillStyle = '#d98a9e'; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x, y - r * 0.2); g.lineWidth = r * 0.12; g.strokeStyle = '#d98a9e'; g.stroke();
+    };
+    const r = 34 * s;
+    hoof(W * 0.2, H - r * 0.6 + bob, r);
+    hoof(punch ? W * 0.56 : W * 0.8, (punch ? H * 0.62 : H - r * 0.6 - bob), punch ? r * 1.2 : r);
+    g.restore();
+  },
+
   // кабина для вида от первого лица: стойки, панель цвета машины, спидометр
   drawCockpit(g) {
     const c = P.car; if (!c) return;
@@ -1389,7 +1414,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     }
     if (ok) {
       if (this.groundXform(g, P.x, P.y, 12)) Weapons.draw(g);
-      if (!P.car && this.groundXform(g, P.x, P.y, 15.5)) Weapons.drawHeld(g);
+      if (!P.car && !this.fp && this.groundXform(g, P.x, P.y, 15.5)) Weapons.drawHeld(g);
     }
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (!ok) return;

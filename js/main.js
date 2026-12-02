@@ -76,6 +76,7 @@ const Touch = {
       { id: 'Enter', x: W - pad - sr * 5.8, y: yy, r: sr, label: 'OK' });
     if (P.car && P.car.m.heli) { const cr = r * 0.075, b = L.buttons.find(q => q.id === 'Space'); L.buttons.push({ id: 'KeyC', x: b.x - cr * 2.4, y: b.y, r: cr, label: 'ВНИЗ' }); }
     if (P.car) L.buttons.push({ id: 'KeyG', x: W - pad - sr * 13, y: yy, r: sr, label: '📻' });
+    if (!P.car) L.buttons.push({ id: 'KeyV', x: W - pad - sr * 10.6, y: yy, r: sr, label: 'КАМ' });
     if (P.car) L.buttons.push({ id: 'KeyV', x: W - pad - sr * 8.2, y: yy, r: sr, label: 'КАМ' });
     L.buttons.push({ id: 'KeyT', x: W - pad - sr * (P.car ? 10.6 : 8.2), y: yy, r: sr, label: '📱' });
     return L;
@@ -103,6 +104,7 @@ const Touch = {
         const id = t.identifier, bid = this.btn[id];
         if (bid) { delete this.btn[id]; this.release(bid); }
         if (id === this.stick) { this.stick = null; this.vx = 0; this.vy = 0; }
+        if (id === this.look) this.look = null;
         if (id === this.wheel) this.wheel = null;
       }
       return;
@@ -126,6 +128,7 @@ const Touch = {
           this.wheel = id; this.wLast = Math.atan2(y - L.wheel.y, x - L.wheel.x); continue;
         }
         if (!P.car && x < W * 0.5 && this.stick === null) { this.stick = id; this.sx = x; this.sy = y; this.vx = 0; this.vy = 0; }
+        else if (!P.car && G.camMode === 'fp' && x >= W * 0.5 && this.look == null) { this.look = id; this.lookX = x; }   // свайп справа — поворот головы
       } else if (type === 'move') {
         if (id === this.wheel && L.wheel) {
           const dx = x - L.wheel.x, dy = y - L.wheel.y;
@@ -134,6 +137,8 @@ const Touch = {
             this.wAng = clamp(this.wAng + angDiff(this.wLast, a), -this.WMAX, this.WMAX);
             this.wLast = a;
           }
+        } else if (id === this.look) {
+          P.a += (x - this.lookX) * 0.0085 * Controls.k(); this.lookX = x;
         } else if (id === this.stick) {
           const dx = x - this.sx, dy = y - this.sy, l = Math.hypot(dx, dy), m = 60;
           this.vx = dx / Math.max(m, l); this.vy = dy / Math.max(m, l);
@@ -438,7 +443,7 @@ const Game = {
   checkUpdate() { Updater.press(); },
 
   toggleCam() {
-    G.camMode = { free: 'locked', locked: 'fp', fp: 'free' }[G.camMode] || 'free';
+    G.camMode = P.car ? ({ free: 'locked', locked: 'fp', fp: 'free' }[G.camMode] || 'free') : (G.camMode === 'fp' ? 'free' : 'fp');
     try { localStorage.setItem('swinauto2.cam', G.camMode); } catch (e) { /* без хранилища */ }
     HUD.toast({ locked: '🎥 Камера: за машиной', fp: '🎥 Камера: от первого лица', free: '🎥 Камера: сверху' }[G.camMode]);
     Sfx.click();
@@ -492,6 +497,20 @@ function playerInput(dt) {
     P.stun -= dt;
     moveBody(P, P.vx * dt, P.vy * dt, 7);
     const f = Math.exp(-dt * 4); P.vx *= f; P.vy *= f;
+    return;
+  }
+  if (G.camMode === 'fp') {   // от первого лица: вперёд/назад и вбок относительно взгляда, A/D или свайп — поворот
+    const touch = Touch.stick !== null;
+    if (!touch) P.a += ix * 2.4 * dt;
+    const fwd = -iy, side = touch ? ix : 0, l2 = Math.hypot(fwd, side);
+    if (l2 > 0.05) {
+      const sp = (down('ShiftLeft', 'ShiftRight') ? 200 : 125) * (fwd < 0 && !side ? 0.6 : 1);
+      const ca = Math.cos(P.a), sa = Math.sin(P.a), k = 1 / Math.max(1, l2);
+      const mx = (ca * fwd - sa * side) * k, my = (sa * fwd + ca * side) * k;
+      moveBody(P, mx * sp * dt, my * sp * dt, 7);
+      P.walkT += dt * (sp / 125); P.vx = mx * sp; P.vy = my * sp;
+    } else { P.vx = 0; P.vy = 0; }
+    P.x = clamp(P.x, 8, World.N * T - 8); P.y = clamp(P.y, 8, World.N * T - 8);
     return;
   }
   const l = Math.hypot(ix, iy);
@@ -576,7 +595,7 @@ function updateCamera(dt) {
   } else {
     const o = playerPos(), vx = o.vx || 0, vy = o.vy || 0, sp = Math.hypot(vx, vy);
     const k = 1 - Math.exp(-dt * 4);
-    const locked = (G.camMode === 'locked' || G.camMode === 'fp') && P.car;
+    const locked = ((G.camMode === 'locked' || G.camMode === 'fp') && P.car) || (G.camMode === 'fp' && !P.car && G.state !== 'title');
     let tx = o.x + vx * 0.42, ty = o.y + vy * 0.42, trot = 0;
     if (locked) {
       // камера «прикручена» над машиной: капот всегда смотрит вверх, машина в нижней части экрана
@@ -696,7 +715,7 @@ function draw() {
   }
   R3D.render(dt);
   if (G.state !== 'carshop') R3D.drawOverlay(g);
-  if (R3D.fp && P.car && (G.state === 'play' || G.state === 'dialog')) { g.setTransform(DPR, 0, 0, DPR, 0, 0); R3D.drawCockpit(g); }
+  if (R3D.fp && (G.state === 'play' || G.state === 'dialog')) { g.setTransform(DPR, 0, 0, DPR, 0, 0); if (P.car) R3D.drawCockpit(g); else R3D.drawHooves(g); }
 
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.state === 'splash') { drawSplash(g); return; }
