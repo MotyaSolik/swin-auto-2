@@ -130,7 +130,7 @@ function pauseItems() {
     { label: '💾  Сохранить игру', act: () => { G.pauseMenu = 'save'; } },
     { label: '📂  Загрузить', act: () => { G.pauseMenu = 'load'; } },
     { label: '🎮  Управление', act: () => { G.pauseMenu = 'controls'; } },
-    { label: `🎥  Камера в машине: ${G.camMode === 'locked' ? 'за машиной' : 'сверху'}`, hint: 'V', act: () => Game.toggleCam() },
+    { label: `🎥  Камера в машине: ${({ locked: 'за машиной', fp: 'от первого лица' })[G.camMode] || 'сверху'}`, hint: 'V', act: () => Game.toggleCam() },
     { label: `${Sfx.on ? '🔊' : '🔇'}  Звук: ${Sfx.on ? 'вкл' : 'выкл'}`, hint: 'N', act: () => Sfx.toggle() },
     { label: Updater.label(), hint: 'U', accent: true, act: () => Game.checkUpdate() },
   ];

@@ -274,7 +274,7 @@ function worldToScreen(x, y) {
   const c = G.cam, dx = (x - c.x) * c.z, dy = (y - c.y) * c.z, cs = Math.cos(c.rot), sn = Math.sin(c.rot);
   return { x: W / 2 + dx * cs - dy * sn, y: H / 2 + dx * sn + dy * cs };
 }
-try { if (localStorage.getItem('swinauto2.cam') === 'locked') setTimeout(() => { G.camMode = 'locked'; }, 0); } catch (e) { /* без хранилища */ }
+try { const cm = localStorage.getItem('swinauto2.cam'); if (cm === 'locked' || cm === 'fp') setTimeout(() => { G.camMode = cm; }, 0); } catch (e) { /* без хранилища */ }
 
 function isOnScreen(x, y, m) {
   const v = G.view;
@@ -438,9 +438,9 @@ const Game = {
   checkUpdate() { Updater.press(); },
 
   toggleCam() {
-    G.camMode = G.camMode === 'locked' ? 'free' : 'locked';
+    G.camMode = { free: 'locked', locked: 'fp', fp: 'free' }[G.camMode] || 'free';
     try { localStorage.setItem('swinauto2.cam', G.camMode); } catch (e) { /* без хранилища */ }
-    HUD.toast(G.camMode === 'locked' ? '🎥 Камера: за машиной' : '🎥 Камера: сверху');
+    HUD.toast({ locked: '🎥 Камера: за машиной', fp: '🎥 Камера: от первого лица', free: '🎥 Камера: сверху' }[G.camMode]);
     Sfx.click();
   },
 
@@ -576,7 +576,7 @@ function updateCamera(dt) {
   } else {
     const o = playerPos(), vx = o.vx || 0, vy = o.vy || 0, sp = Math.hypot(vx, vy);
     const k = 1 - Math.exp(-dt * 4);
-    const locked = G.camMode === 'locked' && P.car;
+    const locked = (G.camMode === 'locked' || G.camMode === 'fp') && P.car;
     let tx = o.x + vx * 0.42, ty = o.y + vy * 0.42, trot = 0;
     if (locked) {
       // камера «прикручена» над машиной: капот всегда смотрит вверх, машина в нижней части экрана
@@ -695,7 +695,8 @@ function draw() {
     if (tg) R3D.arrow(tg.x, tg.y);
   }
   R3D.render(dt);
-  R3D.drawOverlay(g);
+  if (G.state !== 'carshop') R3D.drawOverlay(g);
+  if (R3D.fp && P.car && (G.state === 'play' || G.state === 'dialog')) { g.setTransform(DPR, 0, 0, DPR, 0, 0); R3D.drawCockpit(g); }
 
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.state === 'splash') { drawSplash(g); return; }

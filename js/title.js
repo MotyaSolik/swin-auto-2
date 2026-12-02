@@ -144,7 +144,7 @@ const Title = {
           { icon: Sfx.on ? '🔊' : '🔇', label: 'Звук: ' + (Sfx.on ? 'вкл' : 'выкл'), act: () => Sfx.toggle() },
           { icon: '🎵', label: 'Музыка в меню: ' + (Music.enabled ? 'вкл' : 'выкл'), act: () => Music.setEnabled(!Music.enabled) },
           { icon: '✨', label: 'Графика: ' + gfxN[R3D.gfx], sub: 'Если тормозит — поставь пониже', act: () => R3D.setGfx({ high: 'mid', mid: 'low', low: 'high' }[R3D.gfx]) },
-          { icon: '🎥', label: 'Камера в машине: ' + (G.camMode === 'locked' ? 'за машиной' : 'сверху'), sub: 'В игре — кнопка КАМ', act: () => Game.toggleCam() },
+          { icon: '🎥', label: 'Камера в машине: ' + (({ locked: 'за машиной', fp: 'от первого лица' })[G.camMode] || 'сверху'), sub: 'В игре — кнопка КАМ', act: () => Game.toggleCam() },
           { icon: '🕹', label: 'Поворот: ' + (Controls.mode === 'wheel' ? 'руль-колесо' : 'кнопки ◀ ▶'), act: () => { Controls.mode = Controls.mode === 'wheel' ? 'buttons' : 'wheel'; Controls.save(); } },
           { icon: '🔘', label: 'Кнопки: ' + Controls.SIZE_N[Controls.size], act: () => { Controls.size = (Controls.size + 1) % 3; Controls.save(); } },
           { icon: '‹', label: 'Назад', back: true, act: () => this.go('main') },

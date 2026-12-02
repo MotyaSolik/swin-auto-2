@@ -16,6 +16,7 @@ function mergeParts(parts) {
   for (const p of parts) {
     const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
     if (p.m) g.applyMatrix4(p.m);
+    if (!g.attributes.normal) g.computeVertexNormals();
     const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
     tmpC.set(p.color || '#ffffff');
     const gr = p.group || 0;
@@ -56,6 +57,9 @@ function geoInit() {
   GEO.cylLo = new THREE.CylinderGeometry(1, 1, 1, 8);
   GEO.cone = new THREE.ConeGeometry(1, 1, 8);
   GEO.wheel = new THREE.CylinderGeometry(1, 1, 1, 12).rotateX(Math.PI / 2);
+  GEO.wheelHi = new THREE.CylinderGeometry(1, 1, 1, 18).rotateX(Math.PI / 2);
+  GEO.sphHi = new THREE.SphereGeometry(1, 22, 16);
+  GEO.torus = new THREE.TorusGeometry(1, 0.32, 8, 20, Math.PI * 1.6);
   GEO.ico = new THREE.IcosahedronGeometry(1, 1);
   // конечность свинки: цилиндр, подвешенный за верхний конец
   GEO.limb = new THREE.CylinderGeometry(1, 0.85, 1, 8).translate(0, -0.5, 0);
@@ -75,8 +79,9 @@ const CarModel = {
     const wheelR = model === 'truck' ? 6 : model === 'sports' ? 4.4 : 5;
     const wx = L / 2 - (model === 'truck' ? 12 : 9.5);
     for (const sx of [wx, -wx]) for (const sz of [-1, 1]) {
-      parts.push({ geo: GEO.wheel, m: M4(sx, wheelR, sz * (Wd / 2 - 1.5), 0, 0, 0, wheelR, wheelR, 4.2), color: black, group: 1 });
-      parts.push({ geo: GEO.wheel, m: M4(sx, wheelR, sz * (Wd / 2 + 0.75), 0, 0, 0, wheelR * 0.55, wheelR * 0.55, 0.4), color: chrome, group: 1 });
+      parts.push({ geo: GEO.wheelHi, m: M4(sx, wheelR, sz * (Wd / 2 - 1.5), 0, 0, 0, wheelR, wheelR, 4.4), color: black, group: 1 });
+      parts.push({ geo: GEO.wheelHi, m: M4(sx, wheelR, sz * (Wd / 2 + 0.72), 0, 0, 0, wheelR * 0.62, wheelR * 0.62, 0.5), color: chrome, group: 1 });
+      parts.push({ geo: GEO.wheelHi, m: M4(sx, wheelR, sz * (Wd / 2 + 0.98), 0, 0, 0, wheelR * 0.25, wheelR * 0.25, 0.3), color: '#55575c', group: 1 });
     }
     if (model === 'heli') {
       parts.length = 0;
@@ -120,38 +125,65 @@ const CarModel = {
         B(-L / 2 - 0.2, L / 2 - 9, 6, 11, Wd + 0.4, '#d83030', 1);
       }
     } else {
+      // легковые: силуэт кузова «выдавлен» из бокового профиля со скруглёнными краями
       const sports = model === 'sports', pick = model === 'pickup';
-      const h1 = sports ? 8 : pick ? 11 : 10, h2 = sports ? 13.5 : pick ? 17.5 : 16.5;
-      const cab0 = sports ? -L * 0.2 : pick ? -L * 0.02 : -L * 0.24, cab1 = sports ? L * 0.12 : pick ? L * 0.26 : L * 0.16;
-      B(-L / 2, L / 2, 3.2, h1, Wd, paint, 0);                                 // корпус
-      B(L * 0.18, L / 2 - 1, h1, h1 + 0.6, Wd - 1, paint, 0);                  // капот чуть выше
-      // кабина: стёкла + крыша в цвет
-      parts.push({ geo: GEO.box, m: M4((cab0 + cab1) / 2, (h1 + h2) / 2, 0, 0, 0, 0, cab1 - cab0, h2 - h1, Wd - 3), color: glass, group: 1 });
-      B(cab0 + 1.5, cab1 - 1.5, h2 - 0.2, h2 + 1.1, Wd - 3.6, paint, 0);
-      if (pick) { B(-L / 2 + 1, cab0 - 1, h1 - 4, h1 + 0.4, Wd - 3, '#4a3a28', 1); }   // кузов пикапа
-      // фары, фонари, бамперы
-      B(L / 2 - 0.4, L / 2 + 0.6, h1 - 4, h1 - 1, 4.5, hl, 1, Wd / 2 - 3.5); B(L / 2 - 0.4, L / 2 + 0.6, h1 - 4, h1 - 1, 4.5, hl, 1, -Wd / 2 + 3.5);
-      B(-L / 2 - 0.6, -L / 2 + 0.4, h1 - 4, h1 - 1, 4, tl, 1, Wd / 2 - 3); B(-L / 2 - 0.6, -L / 2 + 0.4, h1 - 4, h1 - 1, 4, tl, 1, -Wd / 2 + 3);
-      B(L / 2 - 0.5, L / 2 + 1.2, 3, 5.5, Wd - 2, '#2a2a2e', 1);
-      B(-L / 2 - 1.2, -L / 2 + 0.5, 3, 5.5, Wd - 2, '#2a2a2e', 1);
+      const h1 = sports ? 8.2 : pick ? 11 : 10, h2 = sports ? 14 : pick ? 18 : 16.8, y0 = 3;
+      const cab0 = sports ? -L * 0.2 : pick ? -L * 0.04 : -L * 0.25, cab1 = sports ? L * 0.1 : pick ? L * 0.24 : L * 0.15;
+      const r = -L / 2, f = L / 2, bev = 1.1, ws = sports ? 8 : 6;
+      const shape = pts => { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y))); sh.closePath(); return sh; };
+      const ext = (sh, depth, bv) => new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: bv > 0, bevelThickness: bv, bevelSize: bv, bevelSegments: 2, curveSegments: 3 }).translate(0, 0, -depth / 2);
+      const body = pick
+        ? [[r + 1, y0], [f - 1, y0], [f, y0 + 2], [f, h1 - 2.5], [f - 2, h1 - 0.6], [cab1 + ws, h1 + 0.4], [cab1, h2], [cab0 + 1, h2], [cab0, h1 + 0.5], [r + 1, h1], [r, h1 - 2], [r, y0 + 2]]
+        : [[r + 1, y0], [f - 1, y0], [f, y0 + 2], [f, h1 - 2.5], [f - 2, h1 - 0.6], [cab1 + ws, h1 + 0.4], [cab1, h2], [cab0 + 2.5, h2], [cab0 - (sports ? 6 : 3.5), h1 + 0.3], [r + 1.5, h1], [r, h1 - 2], [r, y0 + 2]];
+      parts.push({ geo: ext(shape(body), Wd - bev * 2, bev), m: null, color: paint, group: 0 });
+      // боковые окна (чуть шире кузова) и стойка между ними
+      const gw = pick ? [[cab0 + 0.8, h1 + 1], [cab1 + ws * 0.72, h1 + 1], [cab1 - 0.4, h2 - 1], [cab0 + 1.4, h2 - 1]]
+        : [[cab0 - (sports ? 4.6 : 2.4), h1 + 0.9], [cab1 + ws * 0.72, h1 + 0.9], [cab1 - 0.4, h2 - 0.9], [cab0 + 2.8, h2 - 0.9]];
+      parts.push({ geo: ext(shape(gw), Wd + 0.3, 0), m: null, color: glass, group: 1 });
+      if (!sports && !pick) B((cab0 + cab1) / 2 - 0.7, (cab0 + cab1) / 2 + 0.7, h1, h2 - 0.4, Wd + 0.5, paint, 0);
+      // лобовое и заднее стекло по скату
+      const slope = (x1, y1, x2, y2, w) => {
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len, sgn = nx * (x1 > 0 ? 1 : -1) < 0 ? -1 : 1;
+        parts.push({ geo: GEO.box, m: M4((x1 + x2) / 2 + nx * 0.45 * sgn, (y1 + y2) / 2 + ny * 0.45 * sgn, 0, 0, 0, Math.atan2(dy, dx), len * 0.88, 0.5, w), color: glass2, group: 1 });
+      };
+      slope(cab1 + ws, h1 + 0.4, cab1, h2, Wd - 3.4);
+      if (!pick) slope(cab0 - (sports ? 6 : 3.5), h1 + 0.3, cab0 + 2.5, h2, Wd - 4);
+      else B(cab0 - 0.3, cab0 + 0.3, h1 + 1.5, h2 - 1.5, Wd - 4, glass2, 1);
+      if (pick) { B(r + 1.5, cab0 - 0.5, h1 - 4, h1 + 0.3, Wd - 2.6, '#3a2e22', 1); B(r + 1.5, cab0 - 0.5, h1, h1 + 1.6, 1, paint, 0, Wd / 2 - 1.3); B(r + 1.5, cab0 - 0.5, h1, h1 + 1.6, 1, paint, 0, -Wd / 2 + 1.3); }
+      // фары с хромовой оправой, решётка, фонари, бамперы, номера, зеркала, ручки
+      for (const z of [Wd / 2 - 3.6, -Wd / 2 + 3.6]) {
+        B(f - 0.3, f + 0.5, h1 - 4.2, h1 - 1, 5.2, chrome, 1, z);
+        B(f + 0.2, f + 0.8, h1 - 3.8, h1 - 1.4, 4.4, hl, 1, z);
+        B(r - 0.8, r + 0.2, h1 - 4, h1 - 1.2, 4.6, tl, 1, z);
+        parts.push({ geo: GEO.box, m: M4(cab1 + ws * 0.6, h1 + 1.6, Math.sign(z) * (Wd / 2 + 1.2), 0, 0, 0, 2.4, 1.8, 2.2), color: paint, group: 0 });
+        B(-1.5, 0.5, h1 - 1.6, h1 - 0.9, Wd + 0.5, chrome, 1);
+      }
+      B(f + 0.1, f + 0.7, h1 - 4.4, h1 - 1.6, Wd - 11, '#18181c', 1);                       // решётка
+      B(f - 0.4, f + 1.4, y0, y0 + 2.6, Wd - 1, '#2a2a2e', 1);                              // бамперы
+      B(r - 1.4, r + 0.4, y0, y0 + 2.6, Wd - 1, '#2a2a2e', 1);
+      B(f + 1.4, f + 1.8, y0 + 0.5, y0 + 2.2, 6.4, '#f2f2f2', 1);                           // номера
+      B(r - 1.8, r - 1.4, y0 + 0.5, y0 + 2.2, 6.4, '#f2f2f2', 1);
+      B(-L / 2 + 6, L / 2 - 6, y0 - 0.3, y0 + 0.4, Wd + 0.2, '#1a1a1e', 1);                 // пороги
       if (sports) {
-        B(-L / 2 + 0.5, -L / 2 + 4, h1 + 3, h1 + 4, Wd - 2, black, 1);         // антикрыло
-        B(-L / 2 + 1.5, -L / 2 + 2.5, h1, h1 + 3, 1.5, black, 1, Wd / 2 - 3); B(-L / 2 + 1.5, -L / 2 + 2.5, h1, h1 + 3, 1.5, black, 1, -Wd / 2 + 3);
-        B(-L / 2, L / 2 + 0.1, h1 - 0.05, h1 + 0.75, 2, '#ffffff', 1, 2); B(-L / 2, L / 2 + 0.1, h1 - 0.05, h1 + 0.75, 2, '#ffffff', 1, -2);
+        B(r + 0.5, r + 4.5, h1 + 3.2, h1 + 4.1, Wd - 1.6, black, 1);                         // антикрыло
+        for (const z of [Wd / 2 - 3, -Wd / 2 + 3]) B(r + 1.5, r + 2.5, h1 + 0.3, h1 + 3.3, 1.4, black, 1, z);
+        for (const z of [2, -2]) B(r + 2, f - 1, h1 + 0.35, h1 + 0.75, 1.8, '#ffffff', 1, z);
       }
       if (model === 'taxi') {
-        B(-3, 3, h2 + 1.1, h2 + 4.5, 9, '#ffffff', 1);
-        for (let k = 0; k < 6; k++) B(-L / 2 + 4 + k * 6.5, -L / 2 + 7.5 + k * 6.5, h1 - 3.5, h1 - 1, Wd + 0.3, k % 2 ? '#111' : '#f5c518', 1);
+        B(-3, 3, h2 + 0.6, h2 + 4.2, 9, '#ffffff', 1); B(-2.6, 2.6, h2 + 1.2, h2 + 3.6, 9.3, '#111', 1);
+        for (let k = 0; k < 6; k++) B(r + 6 + k * 6, r + 9 + k * 6, h1 - 3.6, h1 - 1.4, Wd + 0.4, k % 2 ? '#111' : '#f5c518', 1);
       }
       if (model === 'police') {
-        B(-L / 2, L / 2, h1 - 4, h1 - 1, Wd + 0.3, '#1d3d8f', 1);              // синяя полоса
-        B(L * 0.18, L / 2 - 1, h1 + 0.6, h1 + 0.8, 8, '#1d3d8f', 1);
+        B(r + 1, f - 1, h1 - 4.4, h1 - 1.6, Wd + 0.4, '#1d3d8f', 1);
+        B(cab1 + 1, f - 3, h1 + 0.1, h1 + 0.5, 9, '#1d3d8f', 1);
       }
       if (model === 'gang') {
-        for (const sz of [-1, 1]) parts.push({ geo: GEO.cone, m: M4(L / 2 + 3, h1 - 3, sz * (Wd / 2 - 3), 0, 0, -Math.PI / 2 - 0.3, 1.6, 8, 1.6), color: '#f3eedc', group: 1 });
-        B(-L * 0.4, -L * 0.1, h1, h1 + 0.5, 4, '#b8a040', 1);
+        for (const sz of [-1, 1]) parts.push({ geo: GEO.cone, m: M4(f + 3, h1 - 3, sz * (Wd / 2 - 3.5), 0, 0, -Math.PI / 2 - 0.3, 1.6, 8, 1.6), color: '#f3eedc', group: 1 });
+        B(-L * 0.42, -L * 0.12, h1 + 0.3, h1 + 0.8, 4, '#b8a040', 1);
       }
     }
+    // фары и задние фонари — свои материалы (светятся ночью)
+    for (const q of parts) { if (q.color === hl) q.group = 2; else if (q.color === tl) q.group = 3; }
     const geo = mergeParts(parts);
     return (this.cache[model] = geo);
   },
@@ -166,17 +198,20 @@ const PigModel = {
     if (this.cache.has(key)) return this.cache.get(key);
     const parts = [], S = (geo, m, color) => parts.push({ geo, m, color });
     const dark = shade(skin, -0.22), eye = '#1a1012';
-    S(GEO.sph, M4(0, 12.8, 0, 0, 0, 0, 6.3, 7.6, 7.1), shirt);                      // туловище
+    S(GEO.sphHi, M4(0, 12.8, 0, 0, 0, 0, 6.3, 7.6, 7.1), shirt);                    // туловище
+    S(GEO.torus, M4(1.2, 18.6, 0, Math.PI / 2, 0, 0, 4.6, 4.6, 3), shade(shirt, -0.3)); // воротник
     S(GEO.sph, M4(-0.6, 7.2, 0, 0, 0, 0, 5.4, 3.6, 6.4), kind === 'player' ? '#2a2a30' : shade(shirt, -0.25)); // штаны
-    S(GEO.sph, M4(1.4, 22.6, 0, 0, 0, 0, 6.4, 6.1, 6.4), skin);                     // голова
-    S(GEO.cyl, M4(7.3, 21.8, 0, 0, 0, Math.PI / 2, 2.9, 3.4, 2.6), dark);           // пятачок
+    S(GEO.sphHi, M4(1.4, 22.6, 0, 0, 0, 0, 6.4, 6.1, 6.4), skin);                   // голова
+    for (const z of [-1, 1]) S(GEO.sphLo, M4(5.2, 21, z * 3.9, 0, 0, 0, 1.4, 1, 1.2), '#ff8fa8');   // румянец
+    S(GEO.wheelHi, M4(7.4, 21.8, 0, 0, Math.PI / 2, 0, 2.6, 3, 3.4), dark);          // пятачок
+    S(GEO.wheelHi, M4(9.0, 21.8, 0, 0, Math.PI / 2, 0, 2.3, 2.6, 0.3), shade(skin, -0.3));
     S(GEO.sphLo, M4(9.05, 22.3, 1.1, 0, 0, 0, 0.6, 0.85, 0.55), '#5a2333');
     S(GEO.sphLo, M4(9.05, 22.3, -1.1, 0, 0, 0, 0.6, 0.85, 0.55), '#5a2333');
     for (const z of [-1, 1]) {
       S(GEO.cone, M4(-0.6, 28.2, z * 3.9, z * 0.45, 0, 0.25, 2.3, 4.6, 1.5), dark);  // уши
-      if (kind !== 'player') S(GEO.sphLo, M4(6.1, 24.4, z * 2.5, 0, 0, 0, 0.75, 1.05, 0.75), eye);
+      if (kind !== 'player') { S(GEO.sphLo, M4(6.0, 24.5, z * 2.5, 0, 0, 0, 1.0, 1.25, 1.0), '#ffffff'); S(GEO.sphLo, M4(6.85, 24.5, z * 2.45, 0, 0, 0, 0.5, 0.75, 0.55), eye); }
     }
-    S(GEO.sphLo, M4(-6.6, 11.5, 0, 0, 0, 0, 1.4, 1.4, 1.4), skin);                  // хвостик
+    S(GEO.torus, M4(-6.9, 12, 0, 0, Math.PI / 2, 0, 1.4, 1.4, 1.4), skin);           // хвостик-закорючка
     if (kind === 'player') {
       S(GEO.box, M4(6.4, 24.6, 0, 0, 0, 0, 1.3, 2.1, 8.4), '#0d0d0f');              // очки
       S(new THREE.TorusGeometry(5.2, 0.55, 6, 18), M4(1.3, 17.2, 0, Math.PI / 2, 0, 0.25), '#ffd54a'); // цепь
@@ -312,6 +347,9 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       trunk: L({ color: '#6b4a2e' }),
       leaf: L({ color: '#ffffff' }),
       pole: L({ color: '#2c2c33' }),
+      none: new THREE.MeshBasicMaterial({ visible: false }),
+      hl: new THREE.MeshBasicMaterial({ color: '#fff6d8' }),     // фары светятся всегда
+      tl: new THREE.MeshBasicMaterial({ color: '#9a1414' }),     // задние фонари: ночью ярче
     };
     this.colorMats = new Map();
   },
@@ -741,7 +779,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     let o = this.carMeshes.get(c);
     if (!o) {
       const geo = CarModel.build(c.model);
-      const mesh = new THREE.Mesh(geo, [this.paintMat(c.color), this.M.vcol]);
+      const mesh = new THREE.Mesh(geo, [this.paintMat(c.color), this.M.vcol, this.M.hl, this.M.tl]);
       mesh.castShadow = true;
       mesh.rotation.order = 'YXZ';
       o = { mesh, color: c.color, wreck: false };
@@ -776,9 +814,11 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       if (!vis) { const o = this.carMeshes.get(c); if (o) { o.mesh.visible = false; o.seen = this.frameId; } continue; }
       const o = this.carMesh(c), m = o.mesh;
       m.visible = true;
+      const hide = this.fp && c === P.car;   // от первого лица кузов не рисуем (вместо него кабина), но лучи фар остаются
+      if (hide !== !!o.hidden) { o.hidden = hide; if (hide) m.material = [this.M.none, this.M.none, this.M.none, this.M.none]; else { o.wreck = !o.wreck; } }
       const wreck = c.state === 'wreck';
-      if (wreck !== o.wreck) { o.wreck = wreck; m.material = wreck ? [this.M.wreck, this.M.wreckV] : [this.paintMat(c.color), this.M.vcol]; }
-      else if (!wreck && o.color !== c.color) { o.color = c.color; m.material = [this.paintMat(c.color), this.M.vcol]; }
+      if (o.hidden) { /* кузов скрыт */ } else if (wreck !== o.wreck) { o.wreck = wreck; m.material = wreck ? [this.M.wreck, this.M.wreckV, this.M.wreckV, this.M.wreckV] : [this.paintMat(c.color), this.M.vcol, this.M.hl, this.M.tl]; }
+      else if (!wreck && o.color !== c.color) { o.color = c.color; m.material = [this.paintMat(c.color), this.M.vcol, this.M.hl, this.M.tl]; }
       // крен в повороте и «клевок» при торможении
       const sp = c.speed, roll = clamp(-(c.av || 0) * sp * 0.00012, -0.07, 0.07);
       o.roll = lerp(o.roll || 0, roll, 0.2);
@@ -909,7 +949,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     const shake = c.shake > 0.05 ? c.shake : 0;
     const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
     let focus, pos, fogN, fogF;
-    this.chase = false;
+    this.chase = false; this.fp = false;
     if (G.state === 'title' || G.state === 'splash') {
       // кинематографичный облёт города
       const { t, x: fx, y: fy } = this.titleFocus();
@@ -917,6 +957,15 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       const oa = t * 2.2 + 1.2, R = 620;
       pos = V3(fx + Math.cos(oa) * R, fy + Math.sin(oa) * R, 330 + Math.sin(t * 3) * 60);
       fogN = 900; fogF = 2900;
+    } else if (G.camMode === 'fp' && P.car) {
+      // вид от первого лица: глаза водителя, видно капот и дорогу
+      const car = P.car, E = { sports: [0.05, 12], pickup: [0.14, 15.5], van: [0.26, 18], sausage: [0.26, 18], truck: [0.32, 20], heli: [0.24, 19] }[car.model] || [0.05, 14];
+      this.chase = true;
+      const cx = Math.cos(car.a), cy = Math.sin(car.a), ex = car.m.l * E[0];
+      pos = V3(car.x + cx * ex + sx * 0.3, car.y + cy * ex + sy * 0.3, E[1] + (car.alt || 0));
+      focus = V3(car.x + cx * 220, car.y + cy * 220, E[1] - 6 + (car.alt || 0));
+      fogN = 650; fogF = 1800;
+      this.fp = true;
     } else if (G.camMode === 'locked' && P.car) {
       // камера за машиной
       const car = P.car;
@@ -939,11 +988,14 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       pos = V3(focus.x, focus.z + Math.cos(pitch) * D, focus.y + Math.sin(pitch) * D);
       fogN = D + 500; fogF = D + 2600;
     }
-    this.lastMode = this.chase ? 'chase' : 'top';
+    if (!this.fp) this.fp = false;
+    const wantNear = this.fp ? 1.2 : 6;
+    if (this.cam.near !== wantNear) { this.cam.near = wantNear; this.cam.updateProjectionMatrix(); }
+    this.lastMode = this.fp ? 'fp' : this.chase ? 'chase' : 'top';
     if (this.camPos && G.state !== 'title' && G.state !== 'splash' && this.lastStateTitle) { this.camPos.copy(pos); this.camFocus.copy(focus); }
     this.lastStateTitle = G.state === 'title' || G.state === 'splash';
     if (!this.camPos) { this.camPos = pos.clone(); this.camFocus = focus.clone(); }
-    const kk = this.chase ? 1 - Math.exp(-dt * 10) : 1;
+    const kk = this.fp ? 1 : this.chase ? 1 - Math.exp(-dt * 10) : 1;
     this.camPos.lerp(pos, kk); this.camFocus.lerp(focus, kk);
     cam.position.copy(this.camPos);
     cam.lookAt(this.camFocus);
@@ -1123,14 +1175,28 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     const L = this.nightU.value;
     this.bulbs.material.color.copy(C.bulbOff).lerp(C.bulbOn, L);
     this.pools.material.opacity = 0.42 * L;
-    this.beamMatH.opacity = 0.5 * L;
+    this.beamMatH.opacity = 0.55 * L;
+    if (this.coneMatH) this.coneMatH.opacity = 0.09 * L;
+    this.M.tl.color.set(L > 0.3 ? '#ff2a2a' : '#9a1414');
     if (this.lhBeam) this.lhBeam.material.opacity = 0.06 + 0.22 * L;
   },
 
   // фары у машин с водителем
   headlights(c, o) {
     const on = this.nightU.value > 0.05 && (c.driver || c === P.car) && c.state === 'ok' && !c.m.heli;
-    if (on && !o.beam) { o.beam = new THREE.Mesh(this.beamGeoH, this.beamMatH); o.beam.position.set(c.m.l / 2, 0.8, 0); o.beam.scale.set(120, 1, 46); o.beam.renderOrder = 2; o.mesh.add(o.beam); }
+    if (on && !o.beam) {
+      o.beam = new THREE.Group();
+      const pool = new THREE.Mesh(this.beamGeoH, this.beamMatH); pool.position.set(c.m.l / 2, 0.8, 0); pool.scale.set(140, 1, 60); pool.renderOrder = 2;
+      o.beam.add(pool);
+      if (!this.coneGeoH) {
+        this.coneGeoH = new THREE.ConeGeometry(1, 1, 14, 1, true).translate(0, -0.5, 0).rotateZ(Math.PI / 2).rotateZ(-0.09);
+        this.coneMatH = new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      }
+      for (const z of [c.m.w / 2 - 3.6, -c.m.w / 2 + 3.6]) {   // лучи от каждой фары
+        const cn = new THREE.Mesh(this.coneGeoH, this.coneMatH); cn.position.set(c.m.l / 2 + 1, 7, z); cn.scale.set(110, 11, 11); cn.renderOrder = 3; o.beam.add(cn);
+      }
+      o.mesh.add(o.beam);
+    }
     if (o.beam) o.beam.visible = !!on;
   },
 
@@ -1266,8 +1332,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     const sc = this.shopScene;
     for (const k in this.shopMeshes) this.shopMeshes[k].visible = false;
     let m = this.shopMeshes[model];
-    if (!m) { m = this.shopMeshes[model] = new THREE.Mesh(CarModel.build(model), [this.colMat(color), this.M.vcol]); sc.add(m); }
-    m.visible = true; m.material = [this.colMat(color), this.M.vcol];
+    if (!m) { m = this.shopMeshes[model] = new THREE.Mesh(CarModel.build(model), [this.paintMat(color), this.M.vcol, this.M.hl, this.M.tl]); sc.add(m); }
+    m.visible = true; m.material = [this.paintMat(color), this.M.vcol, this.M.hl, this.M.tl];
     m.rotation.y = G.time * 0.6;
     const L = MODELS[model].l, cam = this.shopCam, dist = L * 2.3 + 40;
     cam.aspect = w / h; cam.updateProjectionMatrix();
@@ -1279,6 +1345,32 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
   },
 
   beginFrame() { this.markers.length = 0; this.overlays.length = 0; this.arrowAt = null; },
+
+  // кабина для вида от первого лица: стойки, панель цвета машины, спидометр
+  drawCockpit(g) {
+    const c = P.car; if (!c) return;
+    const col = c.color || '#444', dark = shade(col.startsWith('#') ? col : '#444444', -0.55);
+    g.save();
+    // стойки лобового стекла и крыша
+    g.fillStyle = dark;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(W * 0.11, 0); g.lineTo(W * 0.02, H * 0.78); g.lineTo(0, H * 0.82); g.fill();
+    g.beginPath(); g.moveTo(W, 0); g.lineTo(W * 0.89, 0); g.lineTo(W * 0.98, H * 0.78); g.lineTo(W, H * 0.82); g.fill();
+    g.fillRect(0, 0, W, H * 0.045);
+    // торпедо
+    const top = H * 0.8, gr = g.createLinearGradient(0, top, 0, H);
+    gr.addColorStop(0, shade(dark.startsWith('#') ? dark : '#333333', 0.15)); gr.addColorStop(1, '#0c0c0e');
+    g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, H); g.lineTo(0, top + H * 0.03); g.quadraticCurveTo(W / 2, top - H * 0.05, W, top + H * 0.03); g.lineTo(W, H); g.fill();
+    // спидометр по центру
+    const sp = Math.round(Math.abs(c.fwd()) * 0.36), cx = W / 2, cy = top + H * 0.08, r = Math.min(H * 0.07, 40);
+    g.fillStyle = '#101014'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
+    g.strokeStyle = '#3fe0c5'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r - 3, Math.PI * 0.8, Math.PI * (0.8 + 1.4 * clamp(sp / 220, 0, 1))); g.stroke();
+    g.fillStyle = '#fff'; g.font = `${Math.round(r * 0.55)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sp, cx, cy); g.textBaseline = 'alphabetic';
+    // зеркало заднего вида
+    g.fillStyle = '#1a1a1e'; rrect(g, W / 2 - W * 0.08, H * 0.05, W * 0.16, H * 0.06, 8); g.fill();
+    g.fillStyle = '#3a4a5a'; rrect(g, W / 2 - W * 0.075, H * 0.056, W * 0.15, H * 0.048, 6); g.fill();
+    g.restore();
+  },
 
   // 2D-слой: подписи меток, частицы, пузыри реплик, полоски здоровья
   drawOverlay(g) {
