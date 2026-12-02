@@ -129,19 +129,32 @@ function pauseItems() {
     { label: '▶  Продолжить', hint: 'Esc', act: () => { G.state = 'play'; } },
     { label: '💾  Сохранить игру', act: () => { G.pauseMenu = 'save'; } },
     { label: '📂  Загрузить', act: () => { G.pauseMenu = 'load'; } },
-    { label: '🐞  Сообщить о баге', act: () => Bugs.report() },
-    { label: '🎮  Управление', act: () => { G.pauseMenu = 'controls'; } },
-    { label: `🎥  Камера в машине: ${({ locked: 'за машиной', fp: 'от первого лица' })[G.camMode] || 'сверху'}`, hint: 'V', act: () => Game.toggleCam() },
-    { label: `${Sfx.on ? '🔊' : '🔇'}  Звук: ${Sfx.on ? 'вкл' : 'выкл'}`, hint: 'N', act: () => Sfx.toggle() },
     { label: Updater.label(), hint: 'U', accent: true, act: () => Game.checkUpdate() },
   ];
 }
 
 function pauseMenuY() { return clamp(H * 0.16, 52, 140); }
 
+// круглые кнопки под меню паузы: звук, камера, управление, баг
+function pauseIcons(yTop) {
+  const s = clamp(H / 700, 0.6, 1.2), r = Math.round(28 * s + 10), gap = r * 1.1;
+  const list = [
+    { icon: Sfx.on ? '🔊' : '🔇', label: Sfx.on ? 'Звук' : 'Без звука', act: () => Sfx.toggle() },
+    { icon: '🎥', label: ({ locked: 'За машиной', fp: '1-е лицо' })[G.camMode] || 'Сверху', act: () => Game.toggleCam() },
+    { icon: '🎮', label: 'Управление', act: () => { G.pauseMenu = 'controls'; } },
+    { icon: '🐞', label: 'Баг', act: () => Bugs.report() },
+  ];
+  const tw = list.length * r * 2 + (list.length - 1) * gap;
+  return list.map((b, i) => Object.assign(b, { x: W / 2 - tw / 2 + r + i * (r * 2 + gap), y: yTop + r, r }));
+}
+function pauseIconsY() { return Menu.rects(pauseItems(), pauseMenuY()).slice(-1)[0].y + Menu.rects(pauseItems(), pauseMenuY()).slice(-1)[0].h + 14; }
+
 function updatePause() {
   if (hit('Escape', 'KeyP', 'Backspace')) { if (G.pauseMenu === 'main') G.state = 'play'; else G.pauseMenu = 'main'; return; }
   if (G.pauseMenu === 'main') {
+    const c = G.click;
+    if (c) { const b = pauseIcons(pauseIconsY()).find(q => Math.hypot(c.x - q.x, c.y - q.y) < q.r * 1.15); if (b) { G.click = null; Sfx.click(); b.act(); return; } }
+    if (hit('KeyB')) { Bugs.report(); return; }
     if (hit('KeyV')) { Game.toggleCam(); return; }
     if (hit('KeyN')) { Sfx.toggle(); return; }
     if (hit('KeyU')) { Game.checkUpdate(); return; }
@@ -158,6 +171,14 @@ function drawPause(g) {
   let y = Menu.draw(g, pauseItems(), y0) + 22 * s;
   g.textAlign = 'center'; g.font = `${Math.round(14 * s + 3)}px ${FONT}`;
   if (G.pauseMenu === 'main') {
+    for (const b of pauseIcons(y - 22 * s + 14)) {
+      g.fillStyle = 'rgba(34,28,42,0.95)'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill();
+      g.strokeStyle = '#ff8fc0'; g.lineWidth = 2; g.stroke();
+      g.font = `${Math.round(b.r * 0.9)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(b.icon, b.x, b.y + 1);
+      g.textBaseline = 'alphabetic'; g.font = `${Math.round(10 * s + 4)}px ${FONT}`; outlined(g, b.label, b.x, b.y + b.r + 14 * s + 2, '#ddd', '#000', 3);
+      y = b.y + b.r + 44 * s + 8;
+    }
+    g.font = `${Math.round(14 * s + 3)}px ${FONT}`;
     const um = Updater.message();
     if (um) for (const l of wrapText(g, um, Math.min(480, W - 32))) { outlined(g, l, W / 2, y, '#ffd54a', '#000', 4); y += 20 * s + 4; }
     if (y < H - 8) outlined(g, `${appVersion()}${BETA ? ' · БЕТА' : ''} · © ${STUDIO}`, W / 2, y, '#bbb', '#000', 4);
