@@ -12,6 +12,42 @@ const STATIONS = [
 ];
 const RADIO_ARTIST = 'Tanner Helland';
 
+// ---------- «Моя музыка»: свои mp3 с телефона ----------
+// В APK: файлы копируются в папку приложения (Android.pickMusic) и отдаются по адресу https://mymusic.local/<имя>.
+// В браузере: выбранные файлы играют до перезагрузки страницы.
+const MyMusic = {
+  list: [], urls: {}, i: 0,
+  native() { return !!(window.Android && window.Android.pickMusic); },
+  load() {
+    try { if (this.native()) this.list = JSON.parse(window.Android.listMusic() || '[]'); } catch (e) { this.list = []; }
+    return this.list;
+  },
+  title(name) { return String(name).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_/g, ' '); },
+  url(name) { return this.urls[name] || ('https://mymusic.local/' + encodeURIComponent(name)); },
+  pick() {
+    if (this.native()) { window.Android.pickMusic(); HUD.toast('🎵 Выбери mp3 в памяти телефона'); return; }
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'audio/*'; inp.multiple = true;
+    inp.onchange = () => {
+      for (const f of inp.files) { this.urls[f.name] = URL.createObjectURL(f); if (!this.list.includes(f.name)) this.list.push(f.name); }
+      HUD.toast(`🎵 Добавлено песен: ${inp.files.length}`);
+    };
+    inp.click();
+  },
+  remove(name) {
+    if (this.native()) window.Android.removeMusic(name);
+    this.list = this.list.filter(n => n !== name);
+    if (Radio.st === MY_ST && Radio.cur && Radio.cur[0] === name) Radio.tune(true);
+  },
+};
+window.onMyMusic = (list, info) => {
+  if (!list) { HUD.toast('⚠ ' + (info || 'Не получилось')); return; }
+  MyMusic.list = list;
+  if (info && Number(info) > 0) HUD.toast(`🎵 Добавлено песен: ${info}`);
+};
+const MY_ST = STATIONS.length;
+STATIONS.push({ name: 'Моя музыка', sub: 'твои песни с телефона', color: '#7CFF6B', my: true, tracks: [] });
+
 const Radio = {
   st: -1,            // текущая станция, -1 — выключено
   el: null, cur: null, vol: 0.55,
@@ -20,6 +56,7 @@ const Radio = {
     if (!this.el) {
       this.el = new Audio(); this.el.preload = 'auto';
       this.el.addEventListener('ended', () => this.tune(true));
+      this.el.addEventListener('error', () => { if (this.st === MY_ST && MyMusic.list.length > 1) setTimeout(() => this.tune(true), 500); });
     }
     return this.el;
   },
@@ -34,10 +71,24 @@ const Radio = {
 
   tune(next) {
     if (this.st < 0) return;
-    const a = this.audio(), { tr, t } = this.onAir(this.st);
+    const a = this.audio();
+    if (this._seek) { a.removeEventListener('loadedmetadata', this._seek); this._seek = null; }
+    if (this.st === MY_ST) {   // свои песни — по очереди, с начала
+      const L = MyMusic.list.length ? MyMusic.list : MyMusic.load();
+      if (!L.length) { this.cur = ['', 'нет песен — добавь: телефон → Музыка']; a.pause(); return; }
+      if (next) MyMusic.i = (MyMusic.i + 1) % L.length;
+      MyMusic.i = MyMusic.i % L.length;
+      const name = L[MyMusic.i];
+      this.cur = [name, MyMusic.title(name)];
+      a.src = MyMusic.url(name);
+      a.volume = Sfx.on ? this.vol : 0;
+      a.play().catch(() => {});
+      return;
+    }
+    const { tr, t } = this.onAir(this.st);
     this.cur = tr;
     a.src = 'assets/music/' + tr[0] + '.mp3';
-    const seek = () => { try { a.currentTime = next ? 0 : Math.min(t, (a.duration || tr[2]) - 1); } catch (e) { /* ещё не готово */ } a.removeEventListener('loadedmetadata', seek); };
+    const seek = this._seek = () => { try { a.currentTime = next ? 0 : Math.min(t, (a.duration || tr[2]) - 1); } catch (e) { /* ещё не готово */ } a.removeEventListener('loadedmetadata', seek); this._seek = null; };
     a.addEventListener('loadedmetadata', seek);
     a.volume = Sfx.on ? this.vol : 0;
     a.play().catch(() => {});
@@ -56,7 +107,7 @@ const Radio = {
 
   // сел в машину: своя станция у каждой машины (первый раз — случайная)
   enter(c) {
-    if (c.radio === undefined) c.radio = c.m.heli ? -1 : Math.floor(Math.random() * STATIONS.length);
+    if (c.radio === undefined) c.radio = c.m.heli ? -1 : Math.floor(Math.random() * MY_ST);
     this.set(c.radio, true);
     if (c.radio >= 0) HUD.toast(`📻 ${STATIONS[c.radio].name} — ${this.cur[1]}`);
   },

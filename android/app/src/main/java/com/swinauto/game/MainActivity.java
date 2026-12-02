@@ -14,6 +14,13 @@ import java.net.URL;
 import android.net.Uri;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import org.json.JSONArray;
+import java.io.FileInputStream;
+import java.util.HashMap;
+import java.util.Map;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -57,6 +64,24 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            // «Моя музыка»: файлы из папки приложения отдаём по адресу https://mymusic.local/<имя>
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!"mymusic.local".equals(u.getHost())) return null;
+                try {
+                    String name = new File(u.getPath() == null ? "" : u.getPath()).getName();
+                    File f = new File(musicDir(), name);
+                    if (!f.isFile()) return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), null);
+                    Map<String, String> h = new HashMap<>();
+                    h.put("Access-Control-Allow-Origin", "*");
+                    h.put("Content-Length", String.valueOf(f.length()));
+                    return new WebResourceResponse(mimeOf(name), null, 200, "OK", h, new FileInputStream(f));
+                } catch (Exception e) {
+                    return null;
+                }
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -134,11 +159,99 @@ public class MainActivity extends Activity {
             });
         }
 
+        // ---------- «Моя музыка» ----------
+        @JavascriptInterface
+        public void pickMusic() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("audio/*");
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    startActivityForResult(i, REQ_MUSIC);
+                } catch (Exception e) {
+                    js("window.onMyMusic && window.onMyMusic(null, " + q("Не открыть выбор файлов: " + e.getMessage()) + ")");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String listMusic() { return musicList(); }
+
+        @JavascriptInterface
+        public void removeMusic(String name) {
+            File f = new File(musicDir(), new File(name == null ? "" : name).getName());
+            if (f.isFile()) f.delete();
+        }
+
         @JavascriptInterface
         public void openUrl(String url) {
             if (url == null || !url.startsWith("https://")) return;
             runOnUiThread(() -> openExternal(url));
         }
+    }
+
+    private static final int REQ_MUSIC = 7;
+
+    private File musicDir() {
+        File d = new File(getFilesDir(), "music");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    private static String mimeOf(String name) {
+        String n = name.toLowerCase();
+        if (n.endsWith(".ogg") || n.endsWith(".oga")) return "audio/ogg";
+        if (n.endsWith(".wav")) return "audio/wav";
+        if (n.endsWith(".m4a") || n.endsWith(".aac")) return "audio/mp4";
+        if (n.endsWith(".flac")) return "audio/flac";
+        return "audio/mpeg";
+    }
+
+    private String musicList() {
+        JSONArray a = new JSONArray();
+        File[] fs = musicDir().listFiles();
+        if (fs != null) {
+            java.util.Arrays.sort(fs, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
+            for (File f : fs) if (f.isFile()) a.put(f.getName());
+        }
+        return a.toString();
+    }
+
+    private String displayName(Uri uri) {
+        String name = null;
+        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (i >= 0) name = c.getString(i);
+            }
+        } catch (Exception ignored) { /* без имени */ }
+        if (name == null) name = "track_" + System.currentTimeMillis() + ".mp3";
+        return name.replaceAll("[\\/:*?\"<>|]", "_");
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_MUSIC) return;
+        if (resultCode != RESULT_OK || data == null) { js("window.onMyMusic && window.onMyMusic(" + musicList() + ", null)"); return; }
+        final java.util.List<Uri> uris = new java.util.ArrayList<>();
+        if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+        else if (data.getData() != null) uris.add(data.getData());
+        new Thread(() -> {
+            int ok = 0;
+            for (Uri u : uris) {
+                try (InputStream in = getContentResolver().openInputStream(u);
+                     OutputStream out = new FileOutputStream(new File(musicDir(), displayName(u)))) {
+                    if (in == null) continue;
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    ok++;
+                } catch (Exception ignored) { /* пропускаем файл */ }
+            }
+            js("window.onMyMusic && window.onMyMusic(" + musicList() + ", " + q(ok + "") + ")");
+        }).start();
     }
 
     // ---------- Обновление из игры ----------
