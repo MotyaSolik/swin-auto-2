@@ -264,6 +264,7 @@ function hurtPlayer(dmg, vx, vy) {
 // Столкновение «тело — машина» (пешеходы и игрок пешком)
 function bodyVsCars(b, isPlayer) {
   for (const c of G.cars) {
+    if ((c.alt || 0) > 4) continue;   // вертолёт пролетает над головой
     const dx = b.x - c.x, dy = b.y - c.y, R = c.m.l / 2 + 12;
     if (dx * dx + dy * dy > R * R) continue;
     const ca = Math.cos(c.a), sa = Math.sin(c.a);

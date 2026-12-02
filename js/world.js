@@ -232,6 +232,14 @@ const World = {
     this.places.pier = { x: (L + 0.5) * T, y: (py + 0.5) * T, id: 'pier', label: TXT.places.pier };
     for (const y of coast) if (y > N * 0.45 && y % 11 === 3) this.decor.push({ type: 'crane', x: (L + 0.5) * T, y: (y + 0.5) * T });
     this.decor.push({ type: 'lighthouse', x: (L + 0.5) * T, y: (coast[1] + 0.5) * T });
+    // вертолётная площадка: самая большая парковка поближе к центру
+    let hp = null, hd = 1e9;
+    for (let y = 2; y < N - 2; y++) for (let x = 2; x < L - 2; x++) {
+      if (this.type(x, y) !== TL.LOT || this.type(x + 1, y) !== TL.LOT || this.type(x, y + 1) !== TL.LOT || this.type(x + 1, y + 1) !== TL.LOT) continue;
+      const d = Math.hypot(x - L * 0.45, y - N * 0.4);
+      if (d < hd) { hd = d; hp = { x: (x + 1) * T, y: (y + 1) * T }; }
+    }
+    if (hp) this.places.heli = { x: hp.x, y: hp.y, id: 'heli', label: 'ВЕРТОЛЁТНАЯ ПЛОЩАДКА' };
   },
 
   buildMinimap() {
@@ -247,6 +255,16 @@ const World = {
       g.fillRect(b.x * s, b.y * s, b.w * s, b.h * s);
     }
     this.minimap = c;
+  },
+
+  // высота дома (как в 3D): этажи по 23, плюс парапет; контейнеры — 26/52
+  bHeightOf(b) { return b.cont ? (b.hgt > 0.5 ? 52 : 26) : Math.max(1, Math.round(b.hgt * 3)) * 23 + 9; },
+  // высота поверхности в точке: крыша дома или 0 (земля/вода)
+  heightAt(px, py) {
+    const tx = Math.floor(px / T), ty = Math.floor(py / T);
+    if (tx < 0 || ty < 0 || tx >= this.N || ty >= this.N) return 0;
+    const i = this.bmap[ty * this.N + tx];
+    return i >= 0 ? this.bHeightOf(this.buildings[i]) : 0;
   },
 
   // ---------- Запросы ----------

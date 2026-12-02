@@ -4,6 +4,8 @@
 // Здесь мир просто показывается в 3D: x → X, y → Z, высота → Y.
 
 const V3 = (x, y, h) => new THREE.Vector3(x, h, y);
+let R3D_DT = 1 / 60;
+const dtGlobal = () => R3D_DT;
 
 // склейка кусочков (геометрия + матрица + цвет) в одну геометрию — меньше вызовов отрисовки
 function mergeParts(parts) {
@@ -75,6 +77,23 @@ const CarModel = {
     for (const sx of [wx, -wx]) for (const sz of [-1, 1]) {
       parts.push({ geo: GEO.wheel, m: M4(sx, wheelR, sz * (Wd / 2 - 1.5), 0, 0, 0, wheelR, wheelR, 4.2), color: black, group: 1 });
       parts.push({ geo: GEO.wheel, m: M4(sx, wheelR, sz * (Wd / 2 + 0.75), 0, 0, 0, wheelR * 0.55, wheelR * 0.55, 0.4), color: chrome, group: 1 });
+    }
+    if (model === 'heli') {
+      parts.length = 0;
+      parts.push({ geo: GEO.sph, m: M4(6, 16, 0, 0, 0, 0, 17, 11, 10), color: paint, group: 0 });              // кабина
+      parts.push({ geo: GEO.sph, m: M4(14, 18, 0, 0, 0, 0, 10, 8, 8.4), color: glass, group: 1 });             // стекло
+      parts.push({ geo: GEO.cyl, m: M4(-22, 18, 0, 0, 0, Math.PI / 2 + 0.06, 2.6, 34, 2.6), color: paint, group: 0 }); // хвост
+      parts.push({ geo: GEO.box, m: M4(-38, 24, 0, 0, 0, 0.3, 7, 14, 1.4), color: paint, group: 0 });           // киль
+      parts.push({ geo: GEO.box, m: M4(-36, 19, 0, 0, 0, 0, 5, 1.2, 12), color: paint, group: 0 });
+      parts.push({ geo: GEO.box, m: M4(4, 27.5, 0, 0, 0, 0, 10, 3, 6), color: '#333', group: 1 });              // вал
+      for (const z of [-8, 8]) {
+        parts.push({ geo: GEO.cylLo, m: M4(4, 2, z, 0, 0, Math.PI / 2, 1.1, 34, 1.1), color: '#222', group: 1 });  // полозья
+        parts.push({ geo: GEO.cylLo, m: M4(12, 5, z, 0, 0, 0, 0.8, 6, 0.8), color: '#222', group: 1 });
+        parts.push({ geo: GEO.cylLo, m: M4(-4, 5, z, 0, 0, 0, 0.8, 6, 0.8), color: '#222', group: 1 });
+      }
+      parts.push({ geo: GEO.box, m: M4(6, 16, 10.1, 0, 0, 0, 12, 2, 0.4), color: '#ffffff', group: 1 });
+      parts.push({ geo: GEO.box, m: M4(6, 16, -10.1, 0, 0, 0, 12, 2, 0.4), color: '#ffffff', group: 1 });
+      return (this.cache[model] = mergeParts(parts));
     }
     if (model === 'truck') {
       const cab = L * 0.24;
@@ -235,7 +254,8 @@ const R3D = {
   mats() {
     const L = o => new THREE.MeshLambertMaterial(o);
     this.cut = { cam: new THREE.Vector3(), focus: new THREE.Vector3(), on: { value: 0 } };
-    const cutU = { uCutA: { value: this.cut.cam }, uCutB: { value: this.cut.focus }, uCutOn: this.cut.on };
+    this.nightU = { value: 0 };
+    const cutU = { uCutA: { value: this.cut.cam }, uCutB: { value: this.cut.focus }, uCutOn: this.cut.on, uNight: this.nightU };
     // «просвет» в домах между камерой и свинкой, чтобы её не загораживало
     const addCut = (m, extraFrag) => {
       m.onBeforeCompile = sh => {
@@ -243,7 +263,7 @@ const R3D = {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWPos; uniform vec3 uCutA; uniform vec3 uCutB; uniform float uCutOn; uniform vec3 uGlass;`)
+varying vec3 vWPos; uniform vec3 uCutA; uniform vec3 uCutB; uniform float uCutOn; uniform vec3 uGlass; uniform float uNight;`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 if (uCutOn > 0.5) {
   vec3 ab = uCutB - uCutA; float t = clamp(dot(vWPos - uCutA, ab) / dot(ab, ab), 0.0, 1.0);
@@ -261,7 +281,11 @@ if (uCutOn > 0.5) {
     this.M = {
       walls: addCut(L({ map: this.windowTex(), vertexColors: true }), f => f
         .replace('#include <map_fragment>', `vec4 wt = texture2D(map, vMapUv);
-diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
+diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);
+// ночью часть окон горит тёплым светом
+vec2 wcell = floor(vMapUv) + floor(vWPos.xz / 61.0) * 7.0;
+float wlit = step(0.52, fract(sin(dot(wcell, vec2(12.9898, 78.233))) * 43758.5453)) * step(0.5, wt.r);
+totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
         .replace('#include <color_fragment>', '')),
       roofs: addCut(L({ vertexColors: true })),
       vcol: L({ vertexColors: true }),
@@ -541,6 +565,7 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       parts.push({ geo: GEO.cylLo, m: M4(x, 19, z, 0, 0, 0, 1.1, 38, 1.1), color: '#34343b' });
       parts.push({ geo: GEO.box, m: M4(x + dx * 5, 38, z + dy * 5, 0, 0, 0, dx ? 12 : 2.4, 1.6, dy ? 12 : 2.4), color: '#34343b' });
       parts.push({ geo: GEO.box, m: M4(x + dx * 10, 37, z + dy * 10, 0, 0, 0, 5, 1.6, 5), color: '#fff2b0' });
+      (this.lampPos = this.lampPos || []).push({ x: x + dx * 10, z: z + dy * 10 });
     }
     // пляжные зонтики
     for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
@@ -570,6 +595,7 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     }
     this.scene.add(new THREE.Mesh(mergeParts(parts), this.M.vcol));
     this.buildShips();
+    this.buildNight();
   },
 
   // корабли на рейде за краем карты
@@ -684,6 +710,14 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       const mesh = new THREE.Mesh(geo, [this.colMat(c.color), this.M.vcol]);
       mesh.rotation.order = 'YXZ';
       o = { mesh, color: c.color, wreck: false };
+      if (c.model === 'heli') {
+        const rm = new THREE.MeshLambertMaterial({ color: '#1b1b20' });
+        o.rotor = new THREE.Group(); o.rotor.position.set(4, 29.5, 0);
+        for (const r of [0, Math.PI / 2]) { const bl = new THREE.Mesh(GEO.box, rm); bl.scale.set(92, 0.8, 3.4); bl.rotation.y = r; o.rotor.add(bl); }
+        o.tail = new THREE.Group(); o.tail.position.set(-38, 24, 2);
+        const tb = new THREE.Mesh(GEO.box, rm); tb.scale.set(14, 1.6, 0.6); o.tail.add(tb);
+        mesh.add(o.rotor, o.tail);
+      }
       if (c.model === 'police') {
         const h = 18.6;
         o.red = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({ color: '#7a1010' }));
@@ -713,14 +747,22 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       // крен в повороте и «клевок» при торможении
       const sp = c.speed, roll = clamp(-(c.av || 0) * sp * 0.00012, -0.07, 0.07);
       o.roll = lerp(o.roll || 0, roll, 0.2);
-      m.position.set(c.x, wreck ? -0.8 : 0, c.y);
+      m.position.set(c.x, (wreck ? -0.8 : 0) + (c.alt || 0), c.y);
       m.rotation.y = -c.a; m.rotation.x = o.roll; m.rotation.z = 0;
+      if (o.rotor) {   // винты крутятся, вертолёт клюёт носом на скорости
+        const spin = (c.rotor || 0) * 32 * dtGlobal();
+        o.rotor.rotation.y += spin; o.tail.rotation.z += spin * 1.6;
+        const fwd = c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a);
+        m.rotation.z = clamp(-fwd / 2600, -0.22, 0.16); m.rotation.x = clamp((c.av || 0) * 0.12, -0.25, 0.25);
+      }
       if (o.red) {
         const on = c.siren && (G.time * 8 | 0) % 2;
         o.red.material.color.set(c.siren ? (on ? '#ff2a2a' : '#5a0a0a') : '#7a1010');
         o.blue.material.color.set(c.siren ? (!on ? '#3a6aff' : '#0a1450') : '#10207a');
       }
-      this.shadow(c.x, c.y, c.m.l * 1.25, c.m.w * 1.5, c.a);
+      this.headlights(c, o);
+      const ah = (c.alt || 0) - World.heightAt(c.x, c.y);
+      if (ah < 300) this.shadow(c.x + ah * 0.25, c.y + ah * 0.15, c.m.l * (1.25 + ah / 300), c.m.w * (1.5 + ah / 200), c.a, World.heightAt(c.x, c.y));
     }
     for (const [c, o] of this.carMeshes) {
       if (o.seen !== this.frameId) { this.scene.remove(o.mesh); this.carMeshes.delete(c); }
@@ -795,10 +837,10 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     }
   },
 
-  shadow(x, y, l, w, a) {
+  shadow(x, y, l, w, a, h = 0) {
     const s = this.shadows;
     if (s.count >= 260) return;
-    s.setMatrixAt(s.count++, M4(x + 3, 0.6, y + 3, 0, -a, 0, l, 1, w));
+    s.setMatrixAt(s.count++, M4(x + 3, h + 0.6, y + 3, 0, -a, 0, l, 1, w));
   },
 
   updateSkids() {
@@ -846,18 +888,18 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       const back = car.fwd() < -40 ? 0 : 1;
       const k = 1 - Math.exp(-dt * (back ? 4.5 : 1.5));
       this.yaw += angDiff(this.yaw, car.a) * k;
-      const sp = car.speed, dist = 118 + Math.min(70, sp * 0.1) + car.m.l * 0.6, hh = 52 + car.m.l * 0.25;
+      const sp = car.speed, hel = car.m.heli ? 1 : 0, dist = 118 + Math.min(70, sp * 0.1) + car.m.l * 0.6 + hel * 60, hh = 52 + car.m.l * 0.25 + (car.alt || 0) + hel * 40;
       const cx = Math.cos(this.yaw), cy = Math.sin(this.yaw);
       pos = V3(car.x - cx * dist + sx, car.y - cy * dist + sy, hh);
-      focus = V3(car.x + cx * 60, car.y + cy * 60, 14);
+      focus = V3(car.x + cx * 60, car.y + cy * 60, 14 + (car.alt || 0));
       fogN = 700; fogF = 1900;
     } else {
       // наклонная камера сверху
       const z = c.z;
       const D = (H / 2 / z) / Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 0.6;
       const pitch = THREE.MathUtils.degToRad(57);
-      focus = V3(c.x + sx, c.y + sy - D * 0.05, 0);
-      pos = V3(focus.x, focus.z + Math.cos(pitch) * D, Math.sin(pitch) * D);
+      focus = V3(c.x + sx, c.y + sy - D * 0.05, P.car ? (P.car.alt || 0) * 0.5 : 0);
+      pos = V3(focus.x, focus.z + Math.cos(pitch) * D, focus.y + Math.sin(pitch) * D);
       fogN = D + 500; fogF = D + 2600;
     }
     this.lastMode = this.chase ? 'chase' : 'top';
@@ -874,7 +916,7 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     // просвет: от камеры к игроку
     const o = playerPos();
     this.cut.cam.copy(cam.position);
-    this.cut.focus.set(o.x, 12, o.y);
+    this.cut.focus.set(o.x, 12 + (o.alt || 0), o.y);
     this.cut.on.value = G.state === 'title' || G.state === 'splash' ? 0 : 1;
     this.computeView();
   },
@@ -927,6 +969,7 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
   render(dt) {
     if (!this.ok) return;
     this.frameId++;
+    R3D_DT = dt;
     this.shadows.count = 0;
     this.updateCamera(dt);
     this.updateCars();
@@ -936,6 +979,8 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     this.placeMarkers();
     this.shadows.instanceMatrix.needsUpdate = true;
     this.ambient(dt);
+    this.dayNight();
+    this.updatePoliceHeli(dt);
     if (this.waveTex) { this.waveTex.offset.x = G.time * 0.004; this.waveTex.offset.y = Math.sin(G.time * 0.3) * 0.01; }
     this.ren.render(this.scene, this.cam);
   },
@@ -971,6 +1016,126 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
     ren.render(this.heroScene, cam);
     ren.autoClear = true; ren.setScissorTest(false);
     ren.setViewport(0, 0, W, H);
+  },
+
+  // ---------- день и ночь ----------
+  buildNight() {
+    const lamps = this.lampPos || [], n = Math.max(1, lamps.length);
+    this.bulbs = new THREE.InstancedMesh(GEO.box, new THREE.MeshBasicMaterial({ color: '#fff2b0' }), n);
+    this.pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: this.blobTex(), color: '#ffcf7a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), n);
+    lamps.forEach((l, i) => {
+      this.bulbs.setMatrixAt(i, M4(l.x, 35.8, l.z, 0, 0, 0, 4.4, 1, 4.4));
+      this.pools.setMatrixAt(i, M4(l.x, 0.9, l.z, 0, 0, 0, 95, 1, 95));
+    });
+    this.bulbs.count = this.pools.count = lamps.length;
+    this.pools.renderOrder = 2;
+    this.scene.add(this.bulbs, this.pools);
+    // звёзды на небе
+    const pos = [], R = mulberry32(3);
+    for (let i = 0; i < 700; i++) { const a = R() * TAU, e = 0.12 + R() * 1.4, r = 4300; pos.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    this.skyMesh.add(this.stars);
+    // свет фар: пятно перед машиной
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 0, 4, 32, 10, 120);
+    gr.addColorStop(0, 'rgba(255,250,220,0.9)'); gr.addColorStop(1, 'rgba(255,250,220,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(26, 0); g.lineTo(38, 0); g.lineTo(64, 128); g.lineTo(0, 128); g.fill();
+    this.beamGeoH = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(0.5, 0, 0);
+    this.beamMatH = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.sunCol = new THREE.Color(); this.skyTint = new THREE.Color(); this.fogCol = new THREE.Color();
+    this.C = { white: new THREE.Color('#fff0dc'), dusk: new THREE.Color('#ff9a5a'), moon: new THREE.Color('#7f9cff'), hemiDay: new THREE.Color('#eaf4ff'), hemiNight: new THREE.Color('#6a7cb8'),
+      skyDusk: new THREE.Color(1.0, 0.72, 0.6), skyNight: new THREE.Color(0.1, 0.13, 0.3), fogDay: new THREE.Color('#9fd0ff'), fogDusk: new THREE.Color('#f0a888'), fogNight: new THREE.Color('#0e1834'),
+      bulbOff: new THREE.Color('#8a8a7a'), bulbOn: new THREE.Color('#fff6c8') };
+  },
+
+  // время суток: общее для всех (по часам сервера), сутки в игре = 20 минут
+  CYCLE: 1200, timeShift: 0,
+  hours() {
+    const now = Date.now() + (Net.tOff || 0);
+    return ((now / 1000 / this.CYCLE * 24) + 8 + this.timeShift) % 24;
+  },
+
+  dayNight() {
+    const C = this.C, h = this.hours(), sunA = Math.sin((h - 6) / 12 * Math.PI);
+    const day = THREE.MathUtils.smoothstep(sunA, -0.18, 0.28), dusk = Math.exp(-Math.pow(sunA / 0.2, 2));
+    const night = 1 - day;
+    this.nightK = night;
+    this.nightU.value = THREE.MathUtils.smoothstep(night, 0.35, 0.85);
+    const ang = (h - 6) / 12 * Math.PI;
+    this.sun.position.set(Math.cos(ang) * -0.8, Math.max(0.25, Math.abs(Math.sin(ang))), 0.35);
+    this.sunCol.copy(C.white).lerp(C.dusk, dusk * 0.8);
+    if (sunA < 0) this.sunCol.lerp(C.moon, night);   // ночью светит луна
+    this.sun.color.copy(this.sunCol);
+    this.sun.intensity = 0.35 + 1.75 * day;
+    this.hemi.intensity = 0.5 + 0.75 * day;
+    this.hemi.color.copy(C.hemiDay).lerp(C.hemiNight, night);
+    this.skyTint.setRGB(1, 1, 1).lerp(C.skyDusk, dusk * 0.7).lerp(C.skyNight, night * 0.92);
+    this.skyMesh.material.color.copy(this.skyTint);
+    this.fogCol.copy(C.fogDay).lerp(C.fogDusk, dusk * 0.6).lerp(C.fogNight, night * 0.92);
+    this.scene.fog.color.copy(this.fogCol);
+    this.stars.material.opacity = THREE.MathUtils.smoothstep(night, 0.5, 0.95);
+    const L = this.nightU.value;
+    this.bulbs.material.color.copy(C.bulbOff).lerp(C.bulbOn, L);
+    this.pools.material.opacity = 0.42 * L;
+    this.beamMatH.opacity = 0.5 * L;
+    if (this.lhBeam) this.lhBeam.material.opacity = 0.06 + 0.22 * L;
+  },
+
+  // фары у машин с водителем
+  headlights(c, o) {
+    const on = this.nightU.value > 0.05 && (c.driver || c === P.car) && c.state === 'ok' && !c.m.heli;
+    if (on && !o.beam) { o.beam = new THREE.Mesh(this.beamGeoH, this.beamMatH); o.beam.position.set(c.m.l / 2, 0.8, 0); o.beam.scale.set(120, 1, 46); o.beam.renderOrder = 2; o.mesh.add(o.beam); }
+    if (o.beam) o.beam.visible = !!on;
+  },
+
+  // вертолёт ППС с прожектором
+  updatePoliceHeli(dt) {
+    const h = Police.heli;
+    if (!h) { if (this.ph) this.ph.root.visible = this.ph.cone.visible = this.ph.spot.visible = false; return; }
+    if (!this.ph) {
+      const root = new THREE.Group();
+      root.add(new THREE.Mesh(CarModel.build('heli'), [this.colMat('#f4f4f4'), this.M.vcol]));
+      const rm = new THREE.MeshLambertMaterial({ color: '#1b1b20' }), rotor = new THREE.Group(); rotor.position.set(4, 29.5, 0);
+      for (const r of [0, Math.PI / 2]) { const bl = new THREE.Mesh(GEO.box, rm); bl.scale.set(92, 0.8, 3.4); bl.rotation.y = r; rotor.add(bl); }
+      const stripe = new THREE.Mesh(GEO.box, this.colMat('#1d3d8f')); stripe.scale.set(30, 3, 20.5); stripe.position.set(4, 13, 0);
+      const red = new THREE.Mesh(GEO.sphLo, new THREE.MeshBasicMaterial({ color: '#ff2a2a' })); red.scale.setScalar(2.2); red.position.set(-6, 27, 3);
+      const blue = new THREE.Mesh(GEO.sphLo, new THREE.MeshBasicMaterial({ color: '#3a6aff' })); blue.scale.setScalar(2.2); blue.position.set(-6, 27, -3);
+      // луч прожектора — конус до земли и пятно света
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 24, 1, true).translate(0, -0.5, 0),
+        new THREE.MeshBasicMaterial({ color: '#fff6c8', transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const spot = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.blobTex(), color: '#fff6c8', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+      root.add(rotor, stripe, red, blue);
+      this.scene.add(root, cone, spot);
+      this.ph = { root, rotor, red, blue, cone, spot };
+    }
+    const p = this.ph, o = playerPos();
+    p.root.visible = p.cone.visible = p.spot.visible = true;
+    p.root.position.set(h.x, h.alt, h.y); p.root.rotation.y = -h.a; p.root.rotation.z = -0.12;
+    p.rotor.rotation.y += 30 * dt;
+    const blink = (G.time * 4 | 0) % 2;
+    p.red.visible = !!blink; p.blue.visible = !blink;
+    const tx = h.leave ? h.x : o.x, ty = h.leave ? h.y : o.y, gy = Math.max(World.heightAt(tx, ty), o.alt || 0);
+    // конус от вертолёта к точке на земле: ставим в середину, вытягиваем и поворачиваем
+    const from = new THREE.Vector3(h.x, h.alt, h.y), to = new THREE.Vector3(tx, gy, ty), dir = to.clone().sub(from), len = Math.max(10, dir.length());
+    p.cone.position.copy(from);
+    p.cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+    p.cone.scale.set(42, len, 42);
+    p.cone.material.opacity = 0.04 + 0.12 * this.nightU.value;
+    p.spot.position.set(tx, gy + 1, ty); p.spot.scale.set(48, 1, 48); p.spot.material.opacity = 0.12 + 0.45 * this.nightU.value;
+    if (!h.leave) this.shadow(h.x, h.y, 80, 40, h.a, World.heightAt(h.x, h.y));
+  },
+
+  // часы на экране
+  drawClock(g) {
+    if (!this.ok) return;
+    const h = this.hours(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+    const night = this.nightK > 0.5, t = `${night ? '🌙' : '☀'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    g.font = `15px ${FONT}`; g.textAlign = 'center';
+    const w = g.measureText(t).width + 22, x = W / 2, y = 8;
+    g.fillStyle = 'rgba(0,0,0,0.45)'; rrect(g, x - w / 2, y, w, 24, 12); g.fill();
+    g.fillStyle = night ? '#bcd0ff' : '#ffe08a'; g.fillText(t, x, y + 17);
   },
 
   // маяк крутит луч, трубы Мясокомбината дымят

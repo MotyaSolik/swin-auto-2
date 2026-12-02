@@ -50,7 +50,9 @@ const Touch = {
       const gas = { id: 'ArrowUp', pedal: true, rect: true, x: W - pad - gw, y: H - pad - gh, w: gw, h: gh, label: 'ГАЗ', col: '#4fd36a' };
       const brake = { id: 'ArrowDown', pedal: true, rect: true, x: gas.x - pad * 0.8 - bw, y: H - pad - bh, w: bw, h: bh, label: 'ТОРМОЗ', col: '#ff5a5a' };
       L.buttons.push(gas, brake,
-        { id: 'Space', x: brake.x + bw / 2, y: brake.y - pad * 0.6 - cr, r: cr, label: 'РУЧНИК' },
+        P.car.m.heli
+          ? { id: 'Space', x: brake.x + bw / 2, y: brake.y - pad * 0.6 - cr, r: cr, label: 'ВВЕРХ' }
+          : { id: 'Space', x: brake.x + bw / 2, y: brake.y - pad * 0.6 - cr, r: cr, label: 'РУЧНИК' },
         { id: 'KeyE', x: gas.x + gw / 2, y: gas.y - pad * 0.6 - cr, r: cr, label: 'ВЫЙТИ' },
         { id: 'KeyH', x: brake.x - pad * 1.2 - cr * 0.8, y: H - pad - cr * 0.8, r: cr * 0.8, label: 'БИП' });
     } else {
@@ -72,6 +74,7 @@ const Touch = {
       { id: 'Escape', x: W - pad - sr, y: yy, r: sr, label: 'II' },
       { id: 'KeyM', x: W - pad - sr * 3.4, y: yy, r: sr, label: 'КАРТА' },
       { id: 'Enter', x: W - pad - sr * 5.8, y: yy, r: sr, label: 'OK' });
+    if (P.car && P.car.m.heli) { const cr = r * 0.075, b = L.buttons.find(q => q.id === 'Space'); L.buttons.push({ id: 'KeyC', x: b.x - cr * 2.4, y: b.y, r: cr, label: 'ВНИЗ' }); }
     if (P.car) L.buttons.push({ id: 'KeyV', x: W - pad - sr * 8.2, y: yy, r: sr, label: 'КАМ' });
     L.buttons.push({ id: 'KeyT', x: W - pad - sr * (P.car ? 10.6 : 8.2), y: yy, r: sr, label: '📱' });
     return L;
@@ -295,6 +298,7 @@ const Game = {
       const c = new Car(m, sp.x, sp.y, sp.a, col);
       c.parked = true; c.spot = k; G.cars.push(c);
     });
+    spawnHeli();
     for (let i = 0; i < 30; i++) spawnLaneCar(pick(TRAFFIC_MIX), G.cam.x, G.cam.y, 0, 1400, { visible: true });
   },
 
@@ -344,7 +348,7 @@ const Game = {
   nearestCar() {
     let best = null, bd = 1e9;
     for (const c of G.cars) {
-      if (c.state === 'wreck') continue;
+      if (c.state === 'wreck' || (c.alt || 0) > 6) continue;
       const d = dist(c.x, c.y, P.x, P.y), lim = c.m.l / 2 + 26;
       if (d < lim && d < bd) { bd = d; best = c; }
     }
@@ -375,6 +379,10 @@ const Game = {
 
   exitCar(quiet) {
     const c = P.car; if (!c) return;
+    if (c.m.heli && c.state === 'ok' && !quiet) {
+      if (c.alt > 6) { HUD.say('Сначала приземлись! (ВНИЗ)', '#ffd54a', 2); return; }
+      if (World.heightAt(c.x, c.y) > 0) { HUD.say('С крыши не слезть — лети на землю.', '#ffd54a', 2); return; }
+    }
     const ca = Math.cos(c.a), sa = Math.sin(c.a), off = c.m.w / 2 + 14;
     const opts = [[sa * off, -ca * off], [-sa * off, ca * off], [ca * (c.m.l / 2 + 14), sa * (c.m.l / 2 + 14)], [-ca * (c.m.l / 2 + 14), -sa * (c.m.l / 2 + 14)]];
     let ok = opts.find(([dx, dy]) => !World.solid(c.x + dx, c.y + dy)) || [0, 0];
@@ -461,6 +469,7 @@ function playerInput(dt) {
     const c = P.car;
     if (Touch.wheel !== null || Math.abs(Touch.wAng) > 0.02) ix = Touch.steer();
     c.ctl.th = -iy; c.ctl.st = ix; c.ctl.hb = down('Space');
+    if (c.m.heli) { c.ctl.lift = (down('Space', 'KeyR') ? 1 : 0) - (down('KeyC', 'ControlLeft') ? 1 : 0); c.ctl.hb = false; }
     if (hit('KeyH')) { Sfx.horn(); c.honk = 0.5; for (const p of G.peds) if (p.state === 'walk' && d2(p.x, p.y, c.x, c.y) < 150 * 150) { p.state = 'flee'; p.flee = 1.5; p.fx = p.x - c.x; p.fy = p.y - c.y; } }
     return;
   }
@@ -509,10 +518,18 @@ function simWorld(dt) {
   G.peds = G.peds.filter(p => !p.dead);
 }
 
+// вертолёт на площадке: если улетел или сгорел — новый появится, когда игрок далеко
+function spawnHeli() {
+  const hp = World.places.heli; if (!hp) return;
+  if (G.cars.some(c => c.m.heli && c.state === 'ok' && d2(c.x, c.y, hp.x, hp.y) < 300 * 300)) return;
+  const c = new Car('heli', hp.x, hp.y, -Math.PI / 2); c.parked = true; G.cars.push(c);
+}
+
 function manageSpawns(dt) {
   G.spawnT -= dt;
   if (G.spawnT > 0) return;
   G.spawnT = 0.35;
+  { const hp = World.places.heli, o2 = playerPos(); if (hp && d2(o2.x, o2.y, hp.x, hp.y) > 900 * 900) spawnHeli(); }
   const o = G.state === 'title' ? G.cam : playerPos();
   // удаляем далёкое
   for (const c of G.cars) {
@@ -565,7 +582,7 @@ function updateCamera(dt) {
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
     cam.rot += angDiff(cam.rot, trot) * (1 - Math.exp(-dt * (locked ? 7 : 4)));
     if (Math.abs(cam.rot) < 1e-4) cam.rot = 0;
-    const tz = base * (P.car ? clamp(1 - sp / 1500, 0.66, 1) : 1.12);
+    const tz = base * (P.car ? clamp(1 - sp / 1500, 0.66, 1) / (1 + (P.car.alt || 0) / 380) : 1.12);
     cam.z += (tz - cam.z) * (1 - Math.exp(-dt * 1.5));
   }
   cam.shake *= Math.exp(-dt * 6);
@@ -659,7 +676,7 @@ function draw() {
     if (!Missions.cur) for (const gv of GIVERS) { const p = World.places[gv.id]; if (p && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, gv.color, 46, gv.letter); }
     for (const sv of SERVICES) {
       const p = World.places[sv.id];
-      if (p && (sv.id.startsWith('paint') || sv.id === 'scrap' || sv.id === 'home' || sv.id === 'lawyer' || sv.id === 'gunshop') && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, sv.color, 40, sv.letter);
+      if (p && (sv.id.startsWith('paint') || sv.id === 'scrap' || sv.id === 'home' || sv.id === 'lawyer' || sv.id === 'gunshop' || sv.id === 'heli') && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, sv.color, 40, sv.letter);
     }
     const tn = Missions.next();
     if (tn) R3D.marker(tn.x, tn.y, '#7fd4ff', 44);
@@ -674,6 +691,7 @@ function draw() {
   if (G.state === 'splash') { drawSplash(g); return; }
   if (G.state === 'title') { Title.draw(g); if (G.titleFade > 0) { G.titleFade -= 1 / 60; g.fillStyle = `rgba(0,0,0,${clamp(G.titleFade / 0.6, 0, 1)})`; g.fillRect(0, 0, W, H); } return; }
   HUD.draw(g);
+  R3D.drawClock(g);
   Touch.draw(g);
   if (G.over) drawOver(g);
   if (G.state === 'dialog' && G.dialog) HUD.drawDialog(g, G.dialog);

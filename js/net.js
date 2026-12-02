@@ -6,6 +6,9 @@ const NET_MAX = 10;
 const NET_LOBBY = '0000';
 // вторая часть живёт в своей ветке базы, чтобы не мешать игрокам первой части
 const NET_ROOT = 'rooms2';
+// общий мир: одна большая комната, куда заходят все сразу
+const NET_WORLD = '0001';
+const NET_WORLD_MAX = 40;
 const NET_RATE = 1 / 8;          // отправка своего положения 8 раз в секунду
 const NET_STALE = 12000;         // игрок пропал, если от него нет вестей 12 с
 const NET_NAMES = ['Хряк', 'Пятачок', 'Бекончик', 'Шкварка', 'Окорок', 'Сосиска', 'Хрюндель', 'Поросёнок', 'Кабанчик', 'Сальце', 'Копытце', 'Хрюша'];
@@ -26,6 +29,7 @@ const Net = {
       const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(window.SWIN_FIREBASE);
       this.db = app.database();
       this.db.ref('.info/connected').on('value', s => { this.connected = !!s.val(); });
+      this.db.ref('.info/serverTimeOffset').on('value', s => { this.tOff = s.val() || 0; });   // общее время суток
     } catch (e) { this.err = String(e.message || e); return false; }
     if (!this.id) this.id = Math.random().toString(36).slice(2, 12).padEnd(10, '0');
     try { this.name = localStorage.getItem('swinauto2.nick') || ''; } catch (e) { /* без хранилища */ }
@@ -53,18 +57,20 @@ const Net = {
   async join(code, create, open) {
     if (!this.init()) { this.state = 'error'; this.err = 'Онлайн не настроен'; return; }
     if (code === NET_LOBBY) { this.state = 'error'; this.err = 'Код 0000 занят под список комнат'; return; }
+    const world = code === NET_WORLD;
+    if (world) create = false;
     if (this.room) this.leave();
     this.state = 'joining'; this.err = '';
     try {
       for (let attempt = 0; attempt < 6; attempt++) {
-        if (create) code = String(randi(1000, 9999));
+        if (create) { code = String(randi(1000, 9999)); if (code === NET_WORLD) continue; }
         const snap = await this.withTimeout(this.db.ref(NET_ROOT + '/' + code + '/players').once('value'), 8000);
         const now = Date.now(), all = snap.val() || {};
         const fresh = Object.values(all).filter(p => p && now - (p.t || 0) < 60000).length;
         if (create && fresh > 0) continue;               // код занят — пробуем другой
-        if (!create && fresh === 0) { this.state = 'error'; this.err = `Комнаты ${code} нет или в ней пусто`; return; }
-        if (fresh >= NET_MAX) { this.state = 'error'; this.err = `В комнате ${code} уже ${NET_MAX} игроков`; return; }
-        if (!create) {   // открытая ли комната — смотрим, есть ли она в списке
+        if (!create && fresh === 0 && !world) { this.state = 'error'; this.err = `Комнаты ${code} нет или в ней пусто`; return; }
+        if (fresh >= (world ? NET_WORLD_MAX : NET_MAX)) { this.state = 'error'; this.err = `В комнате ${code} уже ${NET_MAX} игроков`; return; }
+        if (!create && !world) {   // открытая ли комната — смотрим, есть ли она в списке
           const lob = (await this.withTimeout(this.db.ref(NET_ROOT + '/' + NET_LOBBY + '/players').once('value'), 8000)).val() || {};
           open = Object.values(lob).some(e => e && String(e.x) === String(code));
         }
@@ -101,7 +107,7 @@ const Net = {
     const ev = base.child('events').orderByChild('to').equalTo(this.id);
     ev.on('child_added', s => { this.onEvent(s.val()); s.ref.remove(); });
     this.refs = [pl, ch, ev];
-    HUD.big('ОНЛАЙН', `Комната ${code}. Позови друзей!`, '#4fc3ff', 3);
+    HUD.big('ОНЛАЙН', code === NET_WORLD ? 'Общий мир Порт-Окорока!' : `Комната ${code}. Позови друзей!`, '#4fc3ff', 3);
     Sfx.jingle(true);
   },
 
@@ -118,7 +124,7 @@ const Net = {
     return {
       n: this.name, x: Math.round(o.x), y: Math.round(o.y), a: +(o.a || 0).toFixed(2),
       vx: Math.round(o.vx || 0), vy: Math.round(o.vy || 0),
-      car: c ? c.model : '', cc: c ? c.color : '', st: G.over ? G.over.type : (P.stun > 0 ? 'stun' : ''),
+      car: c ? c.model : '', cc: c ? c.color : '', h: c && c.alt ? Math.round(c.alt) : 0, st: G.over ? G.over.type : (P.stun > 0 ? 'stun' : ''),
       w: Police.stars(), m: Math.floor(P.money), t: firebase.database.ServerValue.TIMESTAMP,
       ...(Admin.me() ? { adm: Account.user.uid } : {}),
     };
@@ -127,7 +133,7 @@ const Net = {
   sendState(force) {
     if (!this.me) return;
     const s = this.snapshot(), l = this.lastSent;
-    const moved = !l || Math.abs(s.x - l.x) + Math.abs(s.y - l.y) > 1 || Math.abs(s.a - l.a) > 0.02 || s.car !== l.car || s.cc !== l.cc || s.st !== l.st || s.w !== l.w;
+    const moved = !l || Math.abs(s.x - l.x) + Math.abs(s.y - l.y) > 1 || Math.abs(s.a - l.a) > 0.02 || s.car !== l.car || s.h !== l.h || s.cc !== l.cc || s.st !== l.st || s.w !== l.w;
     const beat = !l || performance.now() - this.lastSentAt > 4000;
     if (!force && !moved && !beat) return;
     this.lastSent = s; this.lastSentAt = performance.now();
@@ -141,7 +147,7 @@ const Net = {
       p = this.players[id] = { id, rx: v.x, ry: v.y, ra: v.a || 0, ghost: null, color: this.colorOf(id), say: null, sayT: 0 };
       if (performance.now() > 1000 && Date.now() - this.joinedAt > 1500) HUD.toast(`🌐 ${v.n} в игре`);
     }
-    Object.assign(p, { adm: v.adm || '', n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
+    Object.assign(p, { adm: v.adm || '', h: v.h || 0, n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
     Ach.set('online', 1);
   },
 
@@ -234,7 +240,7 @@ const Net = {
       // «призрак» машины для отрисовки и столкновений
       if (p.car && MODELS[p.car]) {
         if (!p.ghost || p.ghost.model !== p.car) { p.ghost = new Car(p.car, p.rx, p.ry, p.ra, p.cc); p.ghost.driver = 'net'; }
-        const gc = p.ghost; gc.x = p.rx; gc.y = p.ry; gc.a = p.ra; gc.vx = p.vx; gc.vy = p.vy; gc.color = p.cc || gc.color; gc.hp = gc.m.hp;
+        const gc = p.ghost; gc.x = p.rx; gc.y = p.ry; gc.a = p.ra; gc.alt += ((p.h || 0) - gc.alt) * Math.min(1, dt * 8); gc.rotor = gc.m.heli ? 1 : 0; gc.vx = p.vx; gc.vy = p.vy; gc.color = p.cc || gc.color; gc.hp = gc.m.hp;
       } else p.ghost = null;
     }
     for (const k in this.hitCd) if ((this.hitCd[k] -= dt) <= 0) delete this.hitCd[k];

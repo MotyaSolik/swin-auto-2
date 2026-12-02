@@ -174,6 +174,7 @@ const Title = {
     if (auto) it.push({ id: 'cont', icon: '▶', label: 'Продолжить', sub: Save.describe(auto), accent: true, act: () => Game.start(auto) });
     it.push({ id: 'new', icon: '🐷', label: 'Новая игра', sub: 'Порт-Окорок и Колбасный Король', act: () => { if (auto) this.go('confirm'); else Game.start(null); } });
     if (SLOTS.some(s => s !== 'auto' && Save.read(s))) it.push({ id: 'load', icon: '📂', label: 'Загрузить', sub: 'Слоты сохранений', act: () => this.go('load') });
+    it.push({ id: 'world', icon: '🌍', label: 'Общий мир', sub: 'Онлайн: все игроки в одном городе', act: () => { Game.start(auto || null); Net.join(NET_WORLD, false, false); } });
     it.push({ id: 'account', icon: '👤', label: 'Аккаунт', sub: Account.status(), act: () => { Account.msg = ''; this.go('account'); } });
     it.push({ id: 'settings', icon: '⚙️', label: 'Настройки', sub: 'Звук, графика, камера, управление', act: () => this.go('settings') });
     it.push({ id: 'ach', icon: '🏆', label: 'Достижения', sub: this.achLine(auto), act: () => this.go('ach') });
@@ -352,6 +353,12 @@ const Title = {
       const y = box(h) + 34 * s;
       head('🏆 ' + this.achLine(auto), y, '#ffd54a');
       bar(y + 30 * s, ACH.filter(x => auto && auto.ach && auto.ach[x.id]).length / ACH.length, '#ffd54a', 'Собери все!');
+    } else if (id === 'world') {
+      h = Math.min(ph, 130 * s);
+      const y = box(h) + 34 * s;
+      head('🌍 Общий мир', y, '#7CFF6B');
+      line('Один большой Порт-Окорок для всех: до ' + NET_WORLD_MAX + ' игроков,', y + 28 * s);
+      line('общее время суток, вертолёты и машины друзей.', y + 50 * s);
     } else if (id === 'account') {
       h = Math.min(ph, 150 * s);
       const y = box(h) + 34 * s;

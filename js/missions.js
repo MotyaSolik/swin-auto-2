@@ -248,6 +248,7 @@ const SERVICES = [
   { id: 'gunshop', name: 'Оружейная «Хрю-Ствол»', color: '#e05545', letter: 'О' },
   { id: 'hospital', name: 'Больница', color: '#ff5252', letter: '+' },
   { id: 'police', name: 'Участок ППС', color: '#5b8cff', letter: '★' },
+  { id: 'heli', name: 'Вертолётная площадка', color: '#2a6fdb', letter: 'H' },
 ];
 
 const Missions = {

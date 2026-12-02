@@ -84,7 +84,7 @@ const HUD = {
     }
     if (Net.room) {
       g.font = `15px ${FONT}`;
-      outlined(g, `🌐 ${Net.room} · ${Net.count()}/${NET_MAX}${Net.connected ? '' : ' · нет связи'}`, tx, 66 + this.toasts.length * 24 + 12, Net.connected ? '#4fc3ff' : '#ff8a8a', '#000', 4);
+      outlined(g, `${Net.room === NET_WORLD ? '🌍 Общий мир' : '🌐 ' + Net.room} · ${Net.count()}/${Net.room === NET_WORLD ? NET_WORLD_MAX : NET_MAX}${Net.connected ? '' : ' · нет связи'}`, tx, 66 + this.toasts.length * 24 + 12, Net.connected ? '#4fc3ff' : '#ff8a8a', '#000', 4);
     }
     this.toasts.forEach((t, i) => {
       g.globalAlpha = clamp(t.t, 0, 1); g.font = `17px ${FONT}`;

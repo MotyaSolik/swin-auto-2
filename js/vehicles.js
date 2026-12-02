@@ -10,6 +10,7 @@ const MODELS = {
   truck: { name: 'Сало-Трак', l: 74, w: 30, max: 280, acc: 170, grip: 8, turn: 2.0, mass: 2.6, hp: 230, value: 900 },
   police: { name: 'ППС «Патруль»', l: 50, w: 25, max: 490, acc: 430, grip: 10, turn: 3.1, mass: 1.25, hp: 140, value: 1500 },
   sausage: { name: 'Сосиско-Мобиль', l: 54, w: 27, max: 340, acc: 250, grip: 8, turn: 2.6, mass: 1.5, hp: 120, value: 900 },
+  heli: { name: 'Хрюкоптер', l: 62, w: 20, max: 520, acc: 300, grip: 10, turn: 2.0, mass: 1.4, hp: 170, value: 6000, heli: true },
   gang: { name: 'Кабан GT', l: 48, w: 25, max: 470, acc: 420, grip: 9.5, turn: 3.0, mass: 1.15, hp: 110, value: 1800 },
 };
 const CAR_COLORS = ['#d23c3c', '#2e6fd1', '#e8e8e8', '#26282c', '#f0c419', '#7d4ad1', '#e67e22', '#1fa37a', '#8a8f99', '#c2185b', '#6d4c41', '#00acc1', '#ff8fb1'];
@@ -21,7 +22,8 @@ class Car {
   constructor(model, x, y, a, color) {
     this.id = ++CAR_ID; this.model = model; this.m = MODELS[model];
     this.x = x; this.y = y; this.a = a; this.vx = 0; this.vy = 0; this.av = 0;
-    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : model === 'sausage' ? '#ffd23f' : pick(CAR_COLORS));
+    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : model === 'sausage' ? '#ffd23f' : model === 'heli' ? '#2a6fdb' : pick(CAR_COLORS));
+    this.alt = 0; this.valt = 0; this.rotor = 0;
     this.hp = this.m.hp; this.state = 'ok'; this.burn = 0;
     this.driver = null; this.ctl = { th: 0, st: 0, hb: false };
     this.ai = null; this.knock = 0; this.siren = false; this.parked = false; this.mission = false;
@@ -46,7 +48,46 @@ function carHitsWorld(c, x, y, a) {
   return false;
 }
 
+// ---------- Вертолёт «Хрюкоптер» ----------
+// газ — вперёд, тормоз — назад, руль — поворот, ВВЕРХ/ВНИЗ — высота (ctl.lift). Над домами летает свободно,
+// в стены врезается, садиться можно и на крыши.
+function stepHeli(c, dt) {
+  const m = c.m, on = c.driver === 'player' && c.state === 'ok';
+  c.rotor = clamp(c.rotor + (on ? 0.6 : -0.3) * dt, 0, 1);
+  const ground = World.heightAt(c.x, c.y);
+  let tv = c.rotor < 0.8 ? -90 : (c.ctl.lift || 0) * 150;
+  if (c.state !== 'ok' || !on) tv = -160;   // без пилота или горит — падает
+  c.valt += (tv - c.valt) * Math.min(1, dt * 3);
+  c.alt += c.valt * dt;
+  if (c.alt <= ground) {
+    if (c.valt < -150 && c.state === 'ok') { damageCar(c, -c.valt * 0.25); Sfx.crash(0.8); G.cam.shake = 6; }
+    c.alt = ground; c.valt = 0;
+  }
+  c.alt = Math.min(c.alt, 560);
+  const air = c.alt - ground > 2;
+  const ca = Math.cos(c.a), sa = Math.sin(c.a);
+  c.av = air ? c.ctl.st * m.turn : 0;
+  c.a += c.av * dt;
+  const th = air ? c.ctl.th : 0, tgt = th > 0 ? th * m.max : th * m.max * 0.4;
+  const k = Math.min(1, dt * (air ? 1.1 : 8));
+  c.vx += (ca * tgt - c.vx) * k; c.vy += (sa * tgt - c.vy) * k;
+  const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
+  const hitH = Math.max(World.heightAt(nx, ny), World.heightAt(nx + ca * m.l * 0.45, ny + sa * m.l * 0.45));
+  if (hitH > c.alt + 1) {   // врезался в стену
+    const imp = Math.hypot(c.vx, c.vy);
+    if (imp > 100) { damageCar(c, imp * 0.06); Sfx.crash(imp / 900); FX.sparks(nx, ny, 6); }
+    c.vx *= -0.3; c.vy *= -0.3;
+  } else { c.x = nx; c.y = ny; }
+  const M = World.N * T;
+  c.x = clamp(c.x, -400, M + 1200); c.y = clamp(c.y, -400, M + 400);
+  // приводнился или сел за краем карты — тонет
+  const tx = Math.floor(c.x / T), ty = Math.floor(c.y / T);
+  if (!air && c.state === 'ok' && (World.type(tx, ty) === TL.WATER || c.x > M || c.x < 0 || c.y < 0 || c.y > M)) { damageCar(c, 999); if (c === P.car) HUD.say('Буль! Вертолёты не плавают.', '#7fd4ff', 2.5); }
+  c.slip = 0;
+}
+
 function stepCar(c, dt) {
+  if (c.m.heli) { stepHeli(c, dt); return; }
   const m = c.m, ca = Math.cos(c.a), sa = Math.sin(c.a);
   let vf = c.vx * ca + c.vy * sa, vr = -c.vx * sa + c.vy * ca;
   let { th, st, hb } = c.ctl;
@@ -101,6 +142,7 @@ function collideCars(cars) {
     const a = cars[i];
     for (let j = i + 1; j < n; j++) {
       const b = cars[j];
+      if ((a.alt || 0) > 6 || (b.alt || 0) > 6) continue;   // вертолёт в воздухе
       const rr = (a.m.l + b.m.l) / 2;
       if (Math.abs(a.x - b.x) > rr || Math.abs(a.y - b.y) > rr) continue;
       const ca = carCircles(a), cb = carCircles(b), ra = a.m.w / 2, rb = b.m.w / 2;

@@ -122,9 +122,26 @@ const Police = {
     return { x: (tx + 0.5) * T, y: (ty + 0.5) * T };
   },
 
+  // вертолёт ППС: с 4 звёзд висит над игроком и светит прожектором — от него не спрятаться за домом
+  updateHeli(dt, s, o) {
+    const h = this.heli;
+    if (s >= 4 && !G.over) {
+      if (!h) { const a = rand(0, TAU); this.heli = { x: o.x + Math.cos(a) * 1500, y: o.y + Math.sin(a) * 1500, a: 0, alt: 260, leave: false }; HUD.say('🚁 В воздухе вертолёт ППС!', '#7fb2ff', 3); return; }
+      h.leave = false;
+      const tx = o.x + Math.cos(G.time * 0.4) * 140, ty = o.y + Math.sin(G.time * 0.4) * 140, dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy);
+      const sp = Math.min(d * 1.2, 520);
+      if (d > 1) { h.x += dx / d * sp * dt; h.y += dy / d * sp * dt; h.a += angDiff(h.a, Math.atan2(dy, dx)) * Math.min(1, dt * 2); }
+      h.alt += ((o.alt || 0) + 230 - h.alt) * Math.min(1, dt);
+    } else if (h) {
+      h.leave = true; h.x += Math.cos(h.a) * 400 * dt; h.y += Math.sin(h.a) * 400 * dt; h.alt += 60 * dt;
+      if (h.alt > 600 || !isOnScreen(h.x, h.y, 800)) this.heli = null;
+    }
+  },
+
   update(dt) {
     const s = this.stars(), o = playerPos();
     this.peak = Math.max(this.peak || 0, s);
+    this.updateHeli(dt, s, o);
     const chasers = [];
     for (const c of G.cars) {
       if (c.driver !== 'police' || c.state !== 'ok') continue;
@@ -163,7 +180,8 @@ const Police = {
     this.seenT -= dt;
     if (this.seenT <= 0) {
       this.seenT = 0.3;
-      this.seen = chasers.some(c => d2(c.x, c.y, o.x, o.y) < 560 * 560 && World.los(c.x, c.y, o.x, o.y));
+      this.seen = chasers.some(c => d2(c.x, c.y, o.x, o.y) < 560 * 560 && World.los(c.x, c.y, o.x, o.y))
+        || !!(this.heli && !this.heli.leave && d2(this.heli.x, this.heli.y, o.x, o.y) < 420 * 420);
     }
     if (this.blind > 0) { this.blind -= dt; this.seen = false; }   // хакер ослепил камеры
     if (this.seen) this.calm = 0;
@@ -186,6 +204,7 @@ const Police = {
       else if (d < 75 && c.speed < 160) near = true;
     }
     if (!P.car) for (const p of G.peds) if (p.cop && p.state !== 'down' && d2(p.x, p.y, o.x, o.y) < 30 * 30) near = true;
+    if (P.car && (P.car.alt || 0) > 8) near = false;   // в воздухе не повяжут
     if (this.grace > 0) { this.grace -= dt; near = false; }
     if (near && !G.over) this.bust += dt; else { this.bust = Math.max(0, this.bust - dt * 1.5); if (!this.bust) this.resisted = false; }
     if (this.bust > 0.05 && hit('KeyF')) this.resist();

@@ -96,7 +96,7 @@ const Phone = {
   },
 
   places() {
-    const L = [['bacon', 'Закусочная Ветчины'], ['factory', 'Мясокомбинат'], ['pier', 'Причал №5'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Портовый Банк'],
+    const L = [['bacon', 'Закусочная Ветчины'], ['factory', 'Мясокомбинат'], ['pier', 'Причал №5'], ['heli', 'Вертолётная площадка'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Портовый Банк'],
       ['taxi', 'Такси «Якорь»'], ['pizza', 'Шаурма'], ['race', 'Старт гонок в доках'], ['arcade', 'Игротека'], ['home', 'Твой гараж'], ['lawyer', 'Адвокат Свинкин'], ['gunshop', 'Хрю-Ствол'], ['hospital', 'Больница'], ['police', 'Участок ППС']];
     return L.map(([id, name]) => ({ id, name, p: id === 'paint' ? nearestPaint() : World.places[id] })).filter(x => x.p);
   },
@@ -123,6 +123,7 @@ const Phone = {
         if (Net.state === 'joining') return [{ label: 'Подключаюсь...', sub: 'Секунду', act() {} }];
         const it = [
           { label: '🐷 Ник: ' + Net.name, sub: 'Нажми, чтобы вписать свой', act: () => askNick() },
+          { label: '🌍 Общий мир', sub: 'Все игроки в одном Порт-Окороке (до ' + NET_WORLD_MAX + ')', color: '#1f8a5a', act: () => Net.join(NET_WORLD, false, false) },
           { label: '📋 Список комнат', sub: 'Открытые комнаты других игроков', act: () => { this.screen = 'lobby'; this.sel = 0; Net.lobby = []; Net.fetchLobby(); } },
           { label: '➕ Открытая комната', sub: 'Видна всем в списке комнат', act: () => Net.join(null, true, true) },
           { label: '🔒 Закрытая комната', sub: 'Только для тех, кому дашь код', act: () => Net.join(null, true, false) },
@@ -143,7 +144,7 @@ const Phone = {
       case 'room': {
         if (!Net.room) { this.screen = 'online'; return this.items(); }
         const o = playerPos();
-        const it = [{ label: `${Net.open ? '📋' : '🔒'} Комната ${Net.room}`, sub: `Игроков: ${Net.count()}/${NET_MAX} · ${Net.open ? 'открытая' : 'по коду'} · ${Net.connected ? 'на связи' : 'нет связи...'}`, act() {} }];
+        const it = [{ label: Net.room === NET_WORLD ? '🌍 Общий мир' : `${Net.open ? '📋' : '🔒'} Комната ${Net.room}`, sub: `Игроков: ${Net.count()}/${Net.room === NET_WORLD ? NET_WORLD_MAX : NET_MAX} · ${Net.open ? 'открытая' : 'по коду'} · ${Net.connected ? 'на связи' : 'нет связи...'}`, act() {} }];
         // денежный топ: все игроки комнаты, включая меня, по убыванию денег
         const rich = Net.richest();
         const list = Object.keys(Net.players).map(id => ({ id, p: Net.players[id], m: Net.players[id].m || 0 }));

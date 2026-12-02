@@ -4,7 +4,7 @@
 // Подделать нельзя: правила базы не дают занять чужой ник и не дают подписать событие чужим uid.
 
 const ADMIN_NICK = 'admin';
-const ADMIN_CARS = ['sports', 'police', 'gang', 'sausage', 'truck', 'van', 'taxi', 'pickup', 'sedan', 'compact'];
+const ADMIN_CARS = ['heli', 'sports', 'police', 'gang', 'sausage', 'truck', 'van', 'taxi', 'pickup', 'sedan', 'compact'];
 
 const Admin = {
   uid: null,          // uid админа (знают все — нужно, чтобы проверять его команды в онлайне)
@@ -74,6 +74,7 @@ const Admin = {
       { label: '🧭 Телепорт к метке GPS', sub: Ph.waypoint ? Ph.waypoint.name : 'Сначала поставь метку в GPS', act: () => { if (Ph.waypoint) { this.teleport(Ph.waypoint.x, Ph.waypoint.y); Ph.close(); } } },
       { label: '📜 Выбрать миссию сюжета', act: () => { Ph.screen = 'adminStory'; Ph.sel = 0; } },
       { label: '✅ Засчитать текущее задание', sub: Missions.cur ? Missions.cur.def.title : 'Нет задания', act: () => { if (Missions.cur) { Missions.complete(); Ph.close(); } } },
+      { label: `🌗 Время: ${(() => { const h = R3D.hours(); return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0'); })()} → +6 ч`, sub: 'Только у тебя', act: () => { R3D.timeShift = (R3D.timeShift + 6) % 24; } },
       { label: '❤ Полное здоровье и броня', act: () => { P.hp = 100; P.armor = 100; if (P.car) P.car.hp = P.car.m.hp; } },
       { label: '🔫 Всё оружие', act: () => { for (const k in WEAPONS) G.weapons.owned[k] = true; HUD.toast('🛡 Всё оружие твоё'); } },
     ];
