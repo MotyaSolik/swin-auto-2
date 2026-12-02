@@ -60,7 +60,18 @@ const Menu = {
 
   rects(items, y0) {
     const bw = Math.min(480, W - 32), bh = Math.min(clamp(H * 0.088, 34, 54), Math.max(26, (H - y0 - 34) / Math.max(1, items.length) / 1.18)), gap = bh * 0.18, x = (W - bw) / 2;
-    return items.map((it, i) => Object.assign({}, it, { x, y: y0 + i * (bh + gap), w: bw, h: bh }));
+    // пункты с half: true встают по два в строку
+    const out = []; let row = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i], y = y0 + row * (bh + gap);
+      if (it.half && items[i + 1] && items[i + 1].half) {
+        const hw = (bw - gap) / 2;
+        out.push(Object.assign({}, it, { x, y, w: hw, h: bh }), Object.assign({}, items[i + 1], { x: x + hw + gap, y, w: hw, h: bh }));
+        i++;
+      } else out.push(Object.assign({}, it, { x, y, w: bw, h: bh }));
+      row++;
+    }
+    return out;
   },
 
   run(id, items, y0) {
@@ -127,9 +138,9 @@ function pauseItems() {
   }
   return [
     { label: '▶  Продолжить', hint: 'Esc', act: () => { G.state = 'play'; } },
-    { label: '💾  Сохранить игру', act: () => { G.pauseMenu = 'save'; } },
-    { label: '📂  Загрузить', act: () => { G.pauseMenu = 'load'; } },
-    { label: Updater.label(), hint: 'U', accent: true, act: () => Game.checkUpdate() },
+    { label: '💾  Сохранить', half: true, act: () => { G.pauseMenu = 'save'; } },
+    { label: '📂  Загрузить', half: true, act: () => { G.pauseMenu = 'load'; } },
+    { label: '🏠  Выйти в меню', sub: 'Игра сохранится', act: () => Game.toTitle() },
   ];
 }
 
@@ -143,6 +154,7 @@ function pauseIcons(yTop) {
     { icon: '🎥', label: ({ locked: 'За машиной', fp: '1-е лицо' })[G.camMode] || 'Сверху', act: () => Game.toggleCam() },
     { icon: '🎮', label: 'Управление', act: () => { G.pauseMenu = 'controls'; } },
     { icon: '🐞', label: 'Баг', act: () => Bugs.report() },
+    { icon: '⬇', label: Updater.state === 'available' ? 'Обнова!' : 'Обновить', act: () => Game.checkUpdate() },
   ];
   const tw = list.length * r * 2 + (list.length - 1) * gap;
   return list.map((b, i) => Object.assign(b, { x: W / 2 - tw / 2 + r + i * (r * 2 + gap), y: yTop + r, r }));

@@ -442,6 +442,15 @@ const Game = {
 
   checkUpdate() { Updater.press(); },
 
+  // выйти в главное меню (с сохранением)
+  toTitle() {
+    Save.save();
+    if (P.car) { const c = P.car; this.exitCar(true); c.ctl.hb = true; }
+    Radio.exit(); if (Net.room) Net.leave();
+    Missions.cur = null; Police.clearWanted(); G.over = null; G.dialog = null;
+    G.state = 'title'; G.titleFade = 0.6; Title.open();
+  },
+
   toggleCam() {
     G.camMode = P.car ? ({ free: 'locked', locked: 'fp', fp: 'free' }[G.camMode] || 'free') : (G.camMode === 'fp' ? 'free' : 'fp');
     try { localStorage.setItem('swinauto2.cam', G.camMode); } catch (e) { /* без хранилища */ }

@@ -218,6 +218,9 @@ const Title = {
     const L = this.layout(), R = this.rects(L);
     if (this.sel >= R.length) this.sel = R.length - 1;
     const c = G.click; G.click = null;
+    const ub = this.updBtn();   // кружок обновления справа сверху
+    if (c && Math.hypot(c.x - ub.x, c.y - ub.y) < ub.r * 1.2) { Sfx.click(); Game.checkUpdate(); return; }
+    if (hit('KeyU')) Game.checkUpdate();
     if (c) {
       const b = R.find(r => c.x > r.x - 10 && c.x < r.x + r.w + 20 && c.y > r.y && c.y < r.y + r.h);
       if (b && !b.disabled) { this.sel = R.indexOf(b); Sfx.click(); b.act(); return; }
@@ -256,6 +259,18 @@ const Title = {
     // правая панель
     if (L.wide) this.panel(g, L, R[this.sel]);
     else if (this.menu === 'ach' || this.menu === 'about') this.panel(g, L, R[this.sel]);
+    // кружок «Обновить» справа сверху
+    const ub = this.updBtn(), av = Updater.state === 'available';
+    g.fillStyle = av ? 'rgba(90,70,10,0.95)' : 'rgba(34,28,42,0.9)'; g.beginPath(); g.arc(ub.x, ub.y, ub.r, 0, TAU); g.fill();
+    g.strokeStyle = av ? '#ffd54a' : '#ff8fc0'; g.lineWidth = 2.5; g.stroke();
+    g.font = `${Math.round(ub.r * 0.85)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    g.fillText(Updater.state === 'checking' || Updater.state === 'downloading' ? '…' : '⬇', ub.x, ub.y + 1); g.textBaseline = 'alphabetic';
+    if (av) { g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(ub.x + ub.r * 0.7, ub.y - ub.r * 0.7, ub.r * 0.3, 0, TAU); g.fill(); }
+    g.font = `${Math.round(11 * s + 3)}px ${FONT}`; g.textAlign = 'right';
+    const ul = Updater.state === 'downloading' ? `Скачиваю ${Updater.pct}%` : av ? 'Есть обнова!' : Updater.state === 'uptodate' ? 'Последняя версия' : Updater.state === 'checking' ? 'Проверяю...' : 'Обновить';
+    outlined(g, ul, ub.x + ub.r, ub.y + ub.r + 16 * s, av ? '#ffd54a' : '#ddd', '#000', 3);
+    const um = Updater.message();
+    if (um && Updater.state !== 'idle') { g.font = `${Math.round(10 * s + 3)}px ${FONT}`; wrapText(g, um, Math.min(300, W * 0.4)).slice(0, 3).forEach((l, i) => outlined(g, l, ub.x + ub.r, ub.y + ub.r + 34 * s + i * 16 * s, '#ffd54a', '#000', 3)); }
     // бегущая строка новостей
     this.ticker(g, L);
   },
@@ -432,6 +447,8 @@ const Title = {
     P_('Все свинки вымышлены. Ни одна свинка не пострадала (почти).', '#a99', 11);
     P_(appVersion(), '#888', 11);
   },
+
+  updBtn() { const s = clamp(Math.min(W / 1100, H / 640), 0.5, 1.35), r = Math.round(24 * s + 8); return { x: W - Math.max(14, 26 * s) - r, y: Math.max(14, 26 * s) + r, r }; },
 
   ticker(g, L) {
     const s = L.s, h = 26 * s + 4, y = H - h;
