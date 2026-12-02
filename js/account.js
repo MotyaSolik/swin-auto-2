@@ -92,6 +92,7 @@ const Account = {
     await Admin.load();
     this.applyNick();
     if (Admin.me()) HUD.toast('🛡 Вход как админ');
+    Support.start();
   },
   // подтверждённый аккаунт даёт свой ник в онлайне
   applyNick() {

@@ -68,7 +68,7 @@ const Dodo = {
     return true;
   },
 
-  quick(id) { const c = this.data().chats[id], u = DODO_USERS[id]; return c && c.friend ? NET_PHRASES : u && u.quick ? u.quick : DODO_QUICK; },
+  quick(id) { const c = this.data().chats[id], u = DODO_USERS[id]; if (c && c.support) return ['Привет!', 'Нашёл баг', 'Спасибо!', 'Когда обнова?']; return c && c.friend ? NET_PHRASES : u && u.quick ? u.quick : DODO_QUICK; },
 
   unread() { const d = this.data(); let n = 0; for (const id in d.chats) n += d.chats[id].unread || 0; return n; },
 
@@ -78,6 +78,7 @@ const Dodo = {
     c.msgs.push({ me: true, text, t: Date.now() });
     if (c.msgs.length > 40) c.msgs.shift();
     Sfx.tone(980, 0.05, 'sine', 0.04);
+    if (c.support) { Support.send(id, text); return; }
     if (c.friend) { this.sendFriend(id, text); return; }
     setTimeout(() => this.reply(id, text), 1100);
   },

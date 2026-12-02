@@ -233,6 +233,7 @@ const Phone = {
       case 'dodo': {
         const d = Dodo.data(), it = [{ label: '➕ Добавить чат', color: '#ff7a1a', act: () => { this.screen = 'dodoAdd'; this.sel = 0; } }];
         if (!d.chats[DODO_NEWS]) Dodo.chat(DODO_NEWS);   // канал новостей есть у всех
+        Support.ensure(); Support.start();
         it.push({ label: '🆔 Твой ID: ' + Dodo.myId(), sub: 'Дай его другу — он сможет тебе писать', color: '#3a3346', act() {} });
         for (const id in d.chats) { const c = d.chats[id], last = c.msgs[c.msgs.length - 1];
           it.push({ label: (c.unread ? '● ' : '') + c.name, face: c.face, sub: last ? (last.me ? 'Вы: ' : '') + last.text : '', act: () => { this.chatId = id; this.screen = 'dodoChat'; this.sel = 0; } }); }

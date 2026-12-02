@@ -318,6 +318,7 @@ const Game = {
     G.won = d ? !!d.won : false; G.stats = (d && d.stats) || { missions: 0 };
     G.garage = (d && d.garage) || { owned: false, cars: [] }; G.ach = (d && d.ach) || {};
     G.dodo = (d && d.dodo) || { knows: false, chats: {} };
+    setTimeout(() => { Support.ensure(); Support.start(); }, 1500);
     Lights.hackT = 0; Dodo.newsT = 0; Dodo.fillerT = rand(120, 240);
     G.weapons = (d && d.weapons) || { owned: {}, cur: 'fist' }; Weapons.shots = [];
     Missions.cur = null; Missions.nextDef = null; Police.clearWanted();

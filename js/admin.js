@@ -186,3 +186,63 @@ const Admin = {
     } }));
   },
 };
+
+// ---------- Поддержка в Dodo: любой игрок пишет «🛡 Админу», админ отвечает из своего Dodo ----------
+// Работает без онлайн-комнаты — нужна только связь с базой. Ветка support2/<Dodo ID игрока>/msgs.
+const Support = {
+  listening: false, adm: false, threads: {},
+  db() { return Roles.db(); },
+  key() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); },
+  nick() { return String((Account.user && Account.user.nick) || Net.name || 'Игрок').slice(0, 20); },
+
+  start() {
+    const db = this.db();
+    if (!db) return;
+    if (!this.listening) {
+      this.listening = true;
+      db.ref('support2/' + Dodo.myId() + '/msgs').limitToLast(30).on('child_added', s => this.onMsg(Dodo.myId(), s.key, s.val(), false));
+    }
+    if (Admin.me() && !this.adm) {
+      this.adm = true;
+      db.ref('support2').on('child_added', s => this.watch(s.key), () => { this.adm = false; });
+    }
+  },
+  watch(tid) {
+    if (this.threads[tid] || tid === Dodo.myId()) return;
+    this.threads[tid] = true;
+    this.db().ref('support2/' + tid + '/msgs').limitToLast(30).on('child_added', s => this.onMsg(tid, s.key, s.val(), true));
+  },
+
+  // чат «🛡 Админ» есть у каждого игрока (кроме самого админа)
+  ensure() {
+    const d = Dodo.data();
+    if (Admin.me()) { delete d.chats.adm; return; }
+    if (!d.chats.adm) d.chats.adm = { name: '🛡 Админ', face: '#d83030', support: true, msgs: [{ me: false, text: 'Нашёл баг или есть вопрос? Пиши сюда — админ ответит, даже если ты не в онлайне.', t: Date.now() }] };
+  },
+
+  onMsg(tid, key, v, asAdmin) {
+    if (!v || !v.m) return;
+    const d = Dodo.data(), id = asAdmin ? 'sup' + tid : 'adm';
+    if (!asAdmin) this.ensure();
+    if (asAdmin && !d.chats[id]) d.chats[id] = { name: '📨 ' + (v.w === 'u' ? v.n : 'Игрок') + ' · ' + tid, face: '#ffb020', support: true, sid: tid, msgs: [] };
+    const c = d.chats[id]; if (!c) return;
+    c.keys = c.keys || [];
+    if (c.keys.includes(key)) return;
+    c.keys.push(key); if (c.keys.length > 80) c.keys.shift();
+    if (asAdmin && v.w === 'u' && v.n) c.name = '📨 ' + String(v.n).slice(0, 16) + ' · ' + tid;
+    const mine = asAdmin ? v.w === 'a' : v.w === 'u';
+    if (mine) { c.msgs.push({ me: true, text: String(v.m).slice(0, 200), t: v.t || Date.now() }); if (c.msgs.length > 40) c.msgs.shift(); return; }
+    Dodo.answer(id, String(v.m).slice(0, 200));
+  },
+
+  send(chatId, text) {
+    const db = this.db();
+    if (!db) { Dodo.answer(chatId, '⚠ Нет связи с сервером — отправь позже.'); return; }
+    const c = Dodo.data().chats[chatId], tid = chatId === 'adm' ? Dodo.myId() : c && c.sid;
+    if (!tid) return;
+    const k = this.key(); c.keys = c.keys || []; c.keys.push(k);
+    const msg = { w: chatId === 'adm' ? 'u' : 'a', m: String(text).slice(0, 200), n: this.nick(), t: firebase.database.ServerValue.TIMESTAMP };
+    if (Account.user) msg.uid = Account.user.uid;
+    db.ref('support2/' + tid + '/msgs/' + k).set(msg).catch(e => Dodo.answer(chatId, '⚠ Не отправлено: ' + accError(e)));
+  },
+};

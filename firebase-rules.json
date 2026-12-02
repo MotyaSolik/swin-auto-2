@@ -56,6 +56,18 @@
         ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('nicks2/admin').val() === auth.uid)",
         ".validate": "!newData.exists() || (newData.hasChildren(['m', 'n', 't']) && newData.child('m').isString() && newData.child('m').val().length <= 300 && newData.child('n').isString() && newData.child('n').val().length <= 20)"
       }
+    },
+    "support2": {
+      ".read": "auth != null && root.child('nicks2/admin').val() === auth.uid",
+      "$tid": {
+        ".read": true,
+        "msgs": {
+          "$k": {
+            ".write": "!data.exists()",
+            ".validate": "newData.hasChildren(['w', 'm', 't']) && newData.child('m').isString() && newData.child('m').val().length <= 200 && (newData.child('w').val() === 'u' || (newData.child('w').val() === 'a' && auth != null && root.child('nicks2/admin').val() === auth.uid))"
+          }
+        }
+      }
     }
   }
 }
