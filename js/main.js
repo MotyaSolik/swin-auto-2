@@ -450,7 +450,7 @@ function playerInput(dt) {
     if (P.car) { P.car.ctl.th = 0; P.car.ctl.st = 0; P.car.ctl.hb = true; }
     return;
   }
-  if (hit('KeyE', 'KeyF')) {
+  if (hit('KeyE')) {   // F — только «Сопротивляться», иначе при аресте садился/выходил из машины
     if (P.car) Game.exitCar(false);
     else { const c = Game.nearestCar(); if (c) Game.enterCar(c); }
   }
