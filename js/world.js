@@ -259,6 +259,51 @@ const World = {
     this.minimap = c;
   },
 
+  // твёрдые мелочи: стволы деревьев, фонарные столбы, светофоры (круги x, y, r) + сетка по тайлам
+  buildProps() {
+    const N = this.N, props = [], grid = new Map();
+    for (const t of this.trees) props.push({ x: t.x, y: t.y, r: 5, k: 'tree' });
+    this.lamps = [];
+    for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < this.L; tx++) {
+      if (this.type(tx, ty) !== TL.WALK || (tx * 7 + ty * 3) % 5) continue;
+      let dx = 0, dy = 0;
+      if (this.type(tx + 1, ty) === TL.ROAD) dx = 1; else if (this.type(tx - 1, ty) === TL.ROAD) dx = -1;
+      else if (this.type(tx, ty + 1) === TL.ROAD) dy = 1; else if (this.type(tx, ty - 1) === TL.ROAD) dy = -1;
+      else continue;
+      if (this.isInter(tx + dx, ty + dy) || this.isInter(tx + dx * 2, ty + dy * 2)) continue;
+      const x = (tx + 0.5 + dx * 0.38) * T, y = (ty + 0.5 + dy * 0.38) * T;
+      this.lamps.push({ x, y, dx, dy });
+      props.push({ x, y, r: 3.5, k: 'lamp' });
+    }
+    if (!Lights.nodes) Lights.build();
+    for (const nd of Lights.nodes.values()) {
+      const cx = this.nodeX(nd.i), cy = this.nodeY(nd.j), h = T / 2;
+      for (const [x, y] of [[cx - T - h, cy + T + h], [cx + T + h, cy - T - h], [cx - T - h, cy - T - h], [cx + T + h, cy + T + h]]) props.push({ x, y, r: 4, k: 'light' });
+    }
+    for (const p of props) {
+      const k = Math.floor(p.y / T) * N + Math.floor(p.x / T);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(p);
+    }
+    this.props = props; this.propGrid = grid;
+  },
+  // вытолкнуть круг (x, y, r) из столбов/деревьев: вернёт {nx, ny, d} — нормаль и глубину, или null
+  propHit(x, y, r) {
+    if (!this.propGrid) return null;
+    const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    let best = null;
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) {
+      const list = this.propGrid.get(j * this.N + i); if (!list) continue;
+      for (const p of list) {
+        const dx = x - p.x, dy = y - p.y, rr = r + p.r, dd = dx * dx + dy * dy;
+        if (dd >= rr * rr) continue;
+        const d = Math.sqrt(dd) || 0.01, pen = rr - d;
+        if (!best || pen > best.d) best = { nx: dx / d, ny: dy / d, d: pen, p };
+      }
+    }
+    return best;
+  },
+
   // высота дома (как в 3D): этажи по 23, плюс парапет; контейнеры — 26/52
   bHeightOf(b) { return b.cont ? (b.hgt > 0.5 ? 52 : 26) : Math.max(1, Math.round(b.hgt * 3)) * 23 + 9; },
   // высота поверхности в точке: крыша дома или 0 (земля/вода)

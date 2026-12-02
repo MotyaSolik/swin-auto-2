@@ -136,6 +136,28 @@ function carCircles(c) {
   return [c.x + ca * off, c.y + sa * off, c.x - ca * off, c.y - sa * off];
 }
 
+// машина врезается в дерево или столб: выталкиваем, гасим скорость, мнём кузов
+function carVsProps(c) {
+  if ((c.alt || 0) > 40) return;
+  const circ = carCircles(c), r = c.m.w / 2;
+  for (let k = 0; k < 4; k += 2) {
+    const h = World.propHit(circ[k], circ[k + 1], r);
+    if (!h) continue;
+    c.x += h.nx * h.d; c.y += h.ny * h.d;
+    const vn = c.vx * h.nx + c.vy * h.ny;
+    if (vn < 0) {
+      c.vx -= vn * h.nx * 1.4; c.vy -= vn * h.ny * 1.4;
+      const imp = -vn;
+      if (imp > 110) {
+        damageCar(c, imp * (h.p.k === 'tree' ? 0.05 : 0.035));
+        FX.sparks(h.p.x, h.p.y, 5);
+        if (isOnScreen(c.x, c.y, 0)) Sfx.crash(imp / 800);
+        if (c === P.car) G.cam.shake = Math.max(G.cam.shake, imp / 90);
+      }
+    }
+  }
+}
+
 function collideCars(cars) {
   const n = cars.length;
   for (let i = 0; i < n; i++) {

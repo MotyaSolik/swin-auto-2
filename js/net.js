@@ -29,6 +29,7 @@ const Net = {
       const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(window.SWIN_FIREBASE);
       this.db = app.database();
       this.db.ref('.info/connected').on('value', s => { this.connected = !!s.val(); });
+      Roles.listen();
       this.db.ref('.info/serverTimeOffset').on('value', s => { this.tOff = s.val() || 0; });   // общее время суток
     } catch (e) { this.err = String(e.message || e); return false; }
     if (!this.id) this.id = Math.random().toString(36).slice(2, 12).padEnd(10, '0');
@@ -127,6 +128,7 @@ const Net = {
       car: c ? c.model : '', cc: c ? c.color : '', h: c && c.alt ? Math.round(c.alt) : 0, st: G.over ? G.over.type : (P.stun > 0 ? 'stun' : ''),
       w: Police.stars(), m: Math.floor(P.money), t: firebase.database.ServerValue.TIMESTAMP,
       ...(Admin.me() ? { adm: Account.user.uid } : {}),
+      ...(Account.user ? { uid: Account.user.uid } : {}),
     };
   },
 
@@ -147,7 +149,7 @@ const Net = {
       p = this.players[id] = { id, rx: v.x, ry: v.y, ra: v.a || 0, ghost: null, color: this.colorOf(id), say: null, sayT: 0 };
       if (performance.now() > 1000 && Date.now() - this.joinedAt > 1500) HUD.toast(`🌐 ${v.n} в игре`);
     }
-    Object.assign(p, { adm: v.adm || '', h: v.h || 0, n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
+    Object.assign(p, { adm: v.adm || '', uid: v.uid || '', h: v.h || 0, n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
     Ach.set('online', 1);
   },
 

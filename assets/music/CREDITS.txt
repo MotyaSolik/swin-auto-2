@@ -1,0 +1,9 @@
+Музыка для радио в $winAuto II
+
+Автор: Tanner Helland
+Источник: https://github.com/tannerhelland/free-music
+Лицензия: Creative Commons Attribution 4.0 (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
+Изменения: файлы пережаты в моно 56 кбит/с, имена файлов изменены.
+
+Треки: Thugs, Syntheticity, Now or Never, Reign of Anarchy, Honky-Tonk Villain,
+Leaving Millie (live piano), Home, Retribution, Defiance.

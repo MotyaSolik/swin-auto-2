@@ -25,3 +25,7 @@ APK собирает GitHub Actions (`.github/workflows/android.yml`) и вык�
 
 Игра сама проверяет новые версии при запуске (Пауза → «Проверить обновления»):
 берёт номер последнего релиза `apk-N` этого репозитория и качает `SwinAuto2.apk`.
+
+## Музыка
+
+Музыка радио — Tanner Helland, [free-music](https://github.com/tannerhelland/free-music), лицензия CC BY 4.0 (см. `assets/music/CREDITS.txt`).

@@ -6,7 +6,7 @@
         "players": {
           "$pid": {
             ".write": "$room.matches(/^[0-9]{4}$/) && $pid.matches(/^[a-z0-9]{6,20}$/)",
-            ".validate": "!newData.exists() || (newData.hasChildren(['n', 'x', 'y', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('x').isNumber() && newData.child('y').isNumber() && (!newData.child('adm').exists() || newData.child('adm').val() === auth.uid))"
+            ".validate": "!newData.exists() || (newData.hasChildren(['n', 'x', 'y', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('x').isNumber() && newData.child('y').isNumber() && (!newData.child('adm').exists() || newData.child('adm').val() === auth.uid) && (!newData.child('uid').exists() || newData.child('uid').val() === auth.uid))"
           }
         },
         "chat": {
@@ -38,6 +38,13 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['nick']) && newData.child('nick').isString() && newData.child('nick').val().length <= 16"
+      }
+    },
+    "roles2": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && root.child('nicks2/admin').val() === auth.uid",
+        ".validate": "!newData.exists() || (newData.hasChildren(['t']) && newData.child('t').isString() && newData.child('t').val().length <= 20)"
       }
     }
   }

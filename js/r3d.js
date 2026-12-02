@@ -552,16 +552,10 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       parts.push({ geo: GEO.sph, m: M4(d.x, 20, d.y, 0, 0, 0, 5.5, 5, 5.5), color: '#ff9ec2' });
       parts.push({ geo: GEO.cyl, m: M4(d.x + 5.5, 19.5, d.y, 0, 0, Math.PI / 2, 2.2, 2.4, 2.2), color: '#e47a9b' });
     }
-    // фонари вдоль тротуаров
+    // фонари вдоль тротуаров (места считает World.buildProps — там же их столкновения)
     const N = World.N;
-    for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < World.L; tx++) {
-      if (World.type(tx, ty) !== TL.WALK || (tx * 7 + ty * 3) % 5) continue;
-      let dx = 0, dy = 0;
-      if (World.type(tx + 1, ty) === TL.ROAD) dx = 1; else if (World.type(tx - 1, ty) === TL.ROAD) dx = -1;
-      else if (World.type(tx, ty + 1) === TL.ROAD) dy = 1; else if (World.type(tx, ty - 1) === TL.ROAD) dy = -1;
-      else continue;
-      if (World.isInter(tx + dx, ty + dy) || World.isInter(tx + dx * 2, ty + dy * 2)) continue;
-      const x = (tx + 0.5 + dx * 0.38) * T, z = (ty + 0.5 + dy * 0.38) * T;
+    for (const l of World.lamps || []) {
+      const { x, y: z, dx, dy } = l;
       parts.push({ geo: GEO.cylLo, m: M4(x, 19, z, 0, 0, 0, 1.1, 38, 1.1), color: '#34343b' });
       parts.push({ geo: GEO.box, m: M4(x + dx * 5, 38, z + dy * 5, 0, 0, 0, dx ? 12 : 2.4, 1.6, dy ? 12 : 2.4), color: '#34343b' });
       parts.push({ geo: GEO.box, m: M4(x + dx * 10, 37, z + dy * 10, 0, 0, 0, 5, 1.6, 5), color: '#fff2b0' });
@@ -1261,6 +1255,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       g.font = `bold 14px ${FONT}`; g.textAlign = 'center';
       const adm = Admin.isAdminUid(np.adm);
       outlined(g, (adm ? '🛡 ' : '') + (Net.richest() === id ? '👑 ' : '') + np.n + (np.w >= 6 ? ' ' + '🌈'.repeat(np.w - 5) : np.w ? ' ' + '★'.repeat(np.w) : ''), q.x, q.y, adm ? '#ff5050' : np.color, '#000', 4);
+      const role = Roles.of(np.uid);
+      if (role) { g.font = `bold 11px ${FONT}`; outlined(g, '[' + role.t + ']', q.x, q.y - 15, role.c || '#ffd54a', '#000', 3); }
       if (np.say && np.sayT > 0) {
         g.font = `bold 13px ${FONT}`;
         const w = g.measureText(np.say).width + 14;

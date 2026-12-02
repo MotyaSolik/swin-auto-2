@@ -82,6 +82,7 @@ const Account = {
   start() {
     try { this.backend.onChange(u => this.set(u)); } catch (e) { console.error(e); }
     Admin.load();
+    setTimeout(() => Roles.listen(), 0);
   },
   async set(u) {
     if (!u) { this.user = null; return; }

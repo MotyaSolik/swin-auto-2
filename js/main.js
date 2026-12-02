@@ -75,6 +75,7 @@ const Touch = {
       { id: 'KeyM', x: W - pad - sr * 3.4, y: yy, r: sr, label: 'КАРТА' },
       { id: 'Enter', x: W - pad - sr * 5.8, y: yy, r: sr, label: 'OK' });
     if (P.car && P.car.m.heli) { const cr = r * 0.075, b = L.buttons.find(q => q.id === 'Space'); L.buttons.push({ id: 'KeyC', x: b.x - cr * 2.4, y: b.y, r: cr, label: 'ВНИЗ' }); }
+    if (P.car) L.buttons.push({ id: 'KeyG', x: W - pad - sr * 13, y: yy, r: sr, label: '📻' });
     if (P.car) L.buttons.push({ id: 'KeyV', x: W - pad - sr * 8.2, y: yy, r: sr, label: 'КАМ' });
     L.buttons.push({ id: 'KeyT', x: W - pad - sr * (P.car ? 10.6 : 8.2), y: yy, r: sr, label: '📱' });
     return L;
@@ -284,6 +285,7 @@ function isOnScreen(x, y, m) {
 const Game = {
   init() {
     World.gen(20261201);
+    World.buildProps();
     Save.load();
     const b = World.places.bacon || { x: World.N * T / 2, y: World.N * T / 2 };
     const s = World.nearestTile(b.x, b.y, [TL.WALK]);
@@ -374,7 +376,7 @@ const Game = {
     c.driver = 'player'; c.parked = false; c.siren = false; c.ai = null; c.knock = 0;
     P.car = c; P.stun = 0;
     Sfx.door();
-    HUD.toast(`🚗 ${c.m.name}`); HUD.toast(`📻 ${pick(RADIO)}`);
+    HUD.toast(`🚗 ${c.m.name}`); Radio.enter(c);
   },
 
   exitCar(quiet) {
@@ -390,6 +392,7 @@ const Game = {
     const sp = c.speed;
     c.driver = null; c.ctl.th = 0; c.ctl.st = 0;
     P.car = null;
+    Radio.exit();
     if (!quiet) {
       Sfx.door();
       if (sp > 160) { P.vx = c.vx * 0.5; P.vy = c.vy * 0.5; P.stun = 0.9; P.hp -= Math.min(25, sp * 0.04); HUD.say('Каскадёр-самоучка!', '#fff', 1.5); if (P.hp <= 0) Game.wasted('Неудачный прыжок'); }
@@ -509,6 +512,7 @@ function simWorld(dt) {
   const sub = 2, h = dt / sub;
   for (let s = 0; s < sub; s++) {
     for (const c of cars) stepCar(c, h);
+    for (const c of cars) carVsProps(c);
     collideCars(cars);
   }
   for (const c of cars) postCar(c, dt);
@@ -598,6 +602,7 @@ function updateCamera(dt) {
 // ---------- Обновление ----------
 function update(dt) {
   G.time += dt;
+  Radio.update();
   HUD.update(dt);
   if (G.state !== 'title') Net.update(dt);
     if (TextInput.open || AccForm.open) return;   // пока вводим текст, игра на паузе
@@ -634,6 +639,7 @@ function update(dt) {
   if (hit('KeyM', 'Tab')) { G.state = 'map'; return; }
   if (hit('KeyN')) Sfx.toggle();
   if (hit('KeyV')) Game.toggleCam();
+  if (hit('KeyG') && P.car) Radio.next();
   if (hit('KeyT')) { Phone.open(); return; }
 
   Touch.update(dt);

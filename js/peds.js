@@ -67,6 +67,8 @@ function pedChoose(p) {
 }
 
 function moveBody(o, dx, dy, r) {
+  const ph = World.propHit(o.x + dx, o.y + dy, r);   // деревья и столбы
+  if (ph) { dx += ph.nx * ph.d; dy += ph.ny * ph.d; if (o.vx !== undefined) { const vn = o.vx * ph.nx + o.vy * ph.ny; if (vn < 0) { o.vx -= vn * ph.nx * 1.3; o.vy -= vn * ph.ny * 1.3; } } }
   if (!World.solid(o.x + dx + Math.sign(dx) * r, o.y) && !World.solid(o.x + dx, o.y + r * 0.7) && !World.solid(o.x + dx, o.y - r * 0.7)) o.x += dx;
   else if (o.vx !== undefined) o.vx *= -0.3;
   if (!World.solid(o.x, o.y + dy + Math.sign(dy) * r) && !World.solid(o.x + r * 0.7, o.y + dy) && !World.solid(o.x - r * 0.7, o.y + dy)) o.y += dy;

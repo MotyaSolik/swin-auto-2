@@ -108,6 +108,7 @@ const Phone = {
       case 'admin': return Admin.me() ? Admin.items(this) : [];
       case 'adminCars': return Admin.carItems(this);
       case 'adminStory': return Admin.storyItems(this);
+      case 'adminRole': return Admin.roleItems(this);
       case 'contacts': return PHONE_CONTACTS.map(c => ({ label: c.name, sub: c.sub, face: c.face, act: () => this.dial(c) }));
       case 'gps': {
         const it = this.places().map(pl => ({ label: pl.name, sub: Math.round(dist(playerPos().x, playerPos().y, pl.p.x, pl.p.y) / 8) + ' м', act: () => {
@@ -282,7 +283,7 @@ const Phone = {
     else if (this.screen === 'smsread' || this.screen === 'smsTo' || this.screen === 'sms102') { this.screen = 'sms'; this.sel = 0; }
     else if (this.screen === 'player') { this.screen = 'room'; this.sel = 0; }
     else if (this.screen === 'dodoAdd' || this.screen === 'dodoChat') { this.screen = 'dodo'; this.sel = 0; }
-    else if (this.screen === 'adminCars' || this.screen === 'adminStory') { this.screen = 'admin'; this.sel = 0; }
+    else if (this.screen === 'adminCars' || this.screen === 'adminStory' || this.screen === 'adminRole') { this.screen = 'admin'; this.sel = 0; }
     else if (this.screen === 'dodoQuick') { this.screen = 'dodoChat'; this.sel = 0; }
     else if (this.screen === 'phrases') { this.screen = 'chat'; this.sel = 0; }
     else if (this.screen === 'chat') { this.screen = 'room'; this.sel = 0; }
@@ -477,7 +478,7 @@ const Phone = {
       g.fillText(a ? a.icon : '⌂', cx, cy + 1); g.textBaseline = 'alphabetic';
     }
     // заголовок
-    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', admin: '🛡 Админ', adminCars: '🛡 Машина', adminStory: '🛡 Миссии', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
+    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', admin: '🛡 Админ', adminCars: '🛡 Машина', adminStory: '🛡 Миссии', adminRole: '🏷 Роль', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
     const titleFix = this.screen === 'keypad' ? (this.keypadFor === 'dodo' ? 'ID в Dodo' : 'Код комнаты') : null;
     g.textAlign = 'left'; g.font = `${fs * 1.2}px ${FONT}`; g.fillStyle = '#ffffff';
     g.fillText(titleFix || title, sx + 40, sy + sh * 0.09);

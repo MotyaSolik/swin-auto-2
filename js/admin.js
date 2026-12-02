@@ -6,6 +6,36 @@
 const ADMIN_NICK = 'admin';
 const ADMIN_CARS = ['heli', 'sports', 'police', 'gang', 'sausage', 'truck', 'van', 'taxi', 'pickup', 'sedan', 'compact'];
 
+// ---------- Роли: админ выдаёт игрокам с аккаунтом надпись над ником (roles2/<uid>) ----------
+const ROLE_PRESETS = [['VIP', '#ffd54a'], ['Модератор', '#7CFF6B'], ['Легенда', '#c792ff'], ['Тестер', '#4fc3ff'], ['Новичок', '#bbbbbb'], ['Бандит', '#ff5c7a']];
+const Roles = {
+  map: {}, listening: false,
+  db() { return (Net.db || (Net.init() && Net.db)) || (AccountFirebase.init() && AccountFirebase.db) || null; },
+  listen() {
+    const db = this.db();
+    if (this.listening || !db) return;
+    this.listening = true;
+    const r = db.ref('roles2');
+    const put = s => {
+      const mine = Account.user && s.key === Account.user.uid, old = this.map[s.key], v = s.val();
+      if (v) this.map[s.key] = v; else delete this.map[s.key];
+      if (mine && v && (!old || old.t !== v.t)) HUD.big('НОВАЯ РОЛЬ', `Админ выдал тебе роль «${v.t}»`, v.c || '#ffd54a', 3.5);
+    };
+    r.on('child_added', put); r.on('child_changed', put);
+    r.on('child_removed', s => { delete this.map[s.key]; });
+  },
+  of(uid) { return uid ? this.map[uid] || null : null; },
+  mine() { return Account.user ? this.of(Account.user.uid) : null; },
+  set(uid, t, c) {
+    if (!Admin.me() || !uid) return;
+    const db = this.db(); if (!db) return;
+    const ref = db.ref('roles2/' + uid);
+    (t ? ref.set({ t: String(t).slice(0, 20), c }) : ref.remove())
+      .then(() => HUD.toast(t ? `🏷 Роль «${t}» выдана` : '🏷 Роль снята'))
+      .catch(e => HUD.toast('⚠ ' + accError(e)));
+  },
+};
+
 const Admin = {
   uid: null,          // uid админа (знают все — нужно, чтобы проверять его команды в онлайне)
   god: false, noCops: false,
@@ -78,15 +108,26 @@ const Admin = {
       { label: '❤ Полное здоровье и броня', act: () => { P.hp = 100; P.armor = 100; if (P.car) P.car.hp = P.car.m.hp; } },
       { label: '🔫 Всё оружие', act: () => { for (const k in WEAPONS) G.weapons.owned[k] = true; HUD.toast('🛡 Всё оружие твоё'); } },
     ];
+    it.push({ label: '🏷 Моя роль', sub: (Roles.mine() || {}).t || 'нет', act: () => { this.roleFor = { uid: Account.user.uid, n: Account.user.nick }; Ph.screen = 'adminRole'; Ph.sel = 0; } });
     if (Net.room) {
       it.push({ label: '📢 Объявление всей комнате', act: () => TextInput.ask({ title: 'Объявление от админа', max: 80, done: t => this.announce(t) }) });
       for (const id in Net.players) {
         const p = Net.players[id];
+        it.push(p.uid ? { label: '🏷 Роль: ' + p.n, sub: (Roles.of(p.uid) || {}).t || 'нет роли', face: p.color, act: () => { this.roleFor = { uid: p.uid, n: p.n }; Ph.screen = 'adminRole'; Ph.sel = 0; } }
+          : { label: '🏷 Роль: ' + p.n, sub: 'гость — роль только с аккаунтом', face: p.color, act() {} });
         it.push({ label: '👢 Выгнать: ' + p.n, face: p.color, act: () => this.kick(id) });
         it.push({ label: '🧲 Притянуть к себе: ' + p.n, face: p.color, act: () => { const o = this.where(); Net.sendEvent(id, 'tpme', { x: Math.round(o.x), y: Math.round(o.y) }); HUD.toast('🛡 ' + p.n + ' летит к тебе'); } });
         it.push({ label: '🚀 Телепорт к: ' + p.n, face: p.color, act: () => { this.teleport(p.rx, p.ry); Ph.close(); } });
       }
     }
+    return it;
+  },
+  roleItems(Ph) {
+    const tg = this.roleFor; if (!tg) return [];
+    const done = () => { Ph.screen = 'admin'; Ph.sel = 0; };
+    const it = ROLE_PRESETS.map(([t, c]) => ({ label: t, sub: 'для ' + tg.n, color: shade(c, -0.45), act: () => { Roles.set(tg.uid, t, c); done(); } }));
+    it.push({ label: '✏️ Своя роль…', sub: 'до 20 символов', act: () => TextInput.ask({ title: 'Роль для ' + tg.n, max: 20, min: 2, done: t => { Roles.set(tg.uid, t, '#ff8fc0'); done(); } }) });
+    it.push({ label: '✖ Снять роль', act: () => { Roles.set(tg.uid, null); done(); } });
     return it;
   },
   carItems(Ph) { return ADMIN_CARS.map(m => ({ label: MODELS[m].name, act: () => { this.spawnCar(m); Ph.close(); } })); },
