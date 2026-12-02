@@ -581,6 +581,7 @@ function updateCamera(dt) {
 function update(dt) {
   G.time += dt;
   HUD.update(dt);
+  if (G.state !== 'title') Net.update(dt);
     if (TextInput.open) return;   // пока вводим текст, игра на паузе
   // тема играет на заставке и в главном меню
   if ((G.state === 'splash' || G.state === 'title') && Sfx.ctx && !Music.playing && Music.enabled) Music.start();

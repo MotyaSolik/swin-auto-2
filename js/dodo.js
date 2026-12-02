@@ -188,14 +188,14 @@ const Dodo = {
   listen() {
     if (this.listening || !Net.init()) return;
     this.listening = true;
-    const ref = Net.db.ref('rooms/' + NET_LOBBY + '/events').orderByChild('to').equalTo('d' + this.myId());
+    const ref = Net.db.ref(NET_ROOT + '/' + NET_LOBBY + '/events').orderByChild('to').equalTo('d' + this.myId());
     ref.on('child_added', s => { const v = s.val(); s.ref.remove(); this.onFriend(v); });
   },
 
   sendFriend(id, text) {
     if (!Net.init()) { this.answer(id, '⚠ Нет связи с сервером Dodo.'); return; }
     this.listen();
-    Net.db.ref('rooms/' + NET_LOBBY + '/events').push({ to: 'd' + id, k: 'dodo', t: firebase.database.ServerValue.TIMESTAMP, m: String(text).slice(0, 80), n: Net.name, f: this.myId() });
+    Net.db.ref(NET_ROOT + '/' + NET_LOBBY + '/events').push({ to: 'd' + id, k: 'dodo', t: firebase.database.ServerValue.TIMESTAMP, m: String(text).slice(0, 80), n: Net.name, f: this.myId() });
   },
 
   onFriend(v) {

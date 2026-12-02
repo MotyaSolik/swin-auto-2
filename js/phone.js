@@ -7,6 +7,7 @@ const PHONE_APPS = [
   { id: 'bank', name: 'Хрю-Банк', icon: '🐷', color: '#ff6fa8' },
   { id: 'ach', name: 'Достижения', icon: '🏆', color: '#e0a82e' },
   { id: 'dodo', name: 'Dodo', icon: '🦤', color: '#ff7a1a' },
+  { id: 'online', name: 'Онлайн', icon: '🌐', color: '#2fa4ff' },
   { id: 'settings', name: 'Настройки', icon: '⚙️', color: '#8a8296' },
 ];
 
@@ -110,7 +111,7 @@ const Phone = {
       }
       case 'online': {
         if (Net.room) { this.screen = 'room'; return this.items(); }
-        if (!Net.configured()) return [{ label: 'Онлайн пока не подключён', sub: 'Нужна база Firebase (см. README)', act() {} }];
+        if (!Net.configured()) return [{ label: 'Онлайн пока не подключён', sub: 'Нужна база Firebase', act() {} }];
         Net.init();
         if (Net.state === 'joining') return [{ label: 'Подключаюсь...', sub: 'Секунду', act() {} }];
         const it = [
@@ -467,8 +468,8 @@ const Phone = {
       g.fillText(a ? a.icon : '⌂', cx, cy + 1); g.textBaseline = 'alphabetic';
     }
     // заголовок
-    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
-    const titleFix = this.screen === 'keypad' && this.keypadFor === 'dodo' ? 'ID в Dodo' : null;
+    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
+    const titleFix = this.screen === 'keypad' ? (this.keypadFor === 'dodo' ? 'ID в Dodo' : 'Код комнаты') : null;
     g.textAlign = 'left'; g.font = `${fs * 1.2}px ${FONT}`; g.fillStyle = '#ffffff';
     g.fillText(titleFix || title, sx + 40, sy + sh * 0.09);
     g.fillStyle = '#3fe0c5'; g.fillRect(sx, sy + sh * 0.115, sw, 2);

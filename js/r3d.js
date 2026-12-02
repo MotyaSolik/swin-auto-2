@@ -700,7 +700,9 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
   },
 
   updateCars() {
-    for (const c of G.cars) {
+    const list = G.cars.slice();
+    for (const id in Net.players) { const np = Net.players[id]; if (np.ghost) list.push(np.ghost); }   // машины друзей
+    for (const c of list) {
       const vis = isOnScreen(c.x, c.y, 120);
       if (!vis) { const o = this.carMeshes.get(c); if (o) { o.mesh.visible = false; o.seen = this.frameId; } continue; }
       const o = this.carMesh(c), m = o.mesh;
@@ -770,6 +772,18 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       const walk = !down && p.state !== 'idle' ? p.t * (p.state === 'flee' || p.angry > 0 ? 1.8 : 1) : 0;
       this.posePig(o, p.x, p.y, p.a, walk, p.punchT > 0 && !p.cop, down);
       this.shadow(p.x, p.y, down ? 30 : 20, 20, p.a);
+    }
+    // свинки друзей в онлайне: рубашка их цвета, золотая шляпа как у главного героя
+    for (const id in Net.players) {
+      const np = Net.players[id];
+      if (np.ghost || !isOnScreen(np.rx, np.ry, 60)) continue;
+      const key = 'net:' + id + np.color;
+      let o = this.pigMeshes.get(key);
+      if (!o) { o = this.makePig(np.color, '#ffb3c6', '#c9a227', 'player'); this.scene.add(o.root); this.pigMeshes.set(key, o); }
+      o.seen = this.frameId; o.root.visible = true;
+      const down = np.st === 'stun' || np.st === 'wasted';
+      this.posePig(o, np.rx, np.ry, np.ra, Math.hypot(np.vx, np.vy) > 10 ? G.time * 0.8 : 0, false, down, np.st === 'stun' ? G.time * 10 : 0);
+      this.shadow(np.rx, np.ry, 22, 22, np.ra);
     }
     for (const [p, o] of this.pigMeshes) if (o.seen !== this.frameId) { this.scene.remove(o.root); this.pigMeshes.delete(p); }
     const pl = this.player;
@@ -1034,6 +1048,21 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       if (pd.special === 'wait') {
         const kk = Math.sin(G.time * 8) > 0;
         g.font = `bold 15px ${FONT}`; g.textAlign = 'center'; outlined(g, kk ? '✋' : 'Такси!', top.x, top.y - 12, '#ffd23f', '#000', 3);
+      }
+    }
+    // ники друзей, звёзды, корона самого богатого, реплики из чата
+    for (const id in Net.players) {
+      const np = Net.players[id];
+      if (!isOnScreen(np.rx, np.ry, 60)) continue;
+      const q = this.project(np.rx, np.ry, np.ghost ? 34 : 46);
+      if (q.behind) continue;
+      g.font = `bold 14px ${FONT}`; g.textAlign = 'center';
+      outlined(g, (Net.richest() === id ? '👑 ' : '') + np.n + (np.w >= 6 ? ' ' + '🌈'.repeat(np.w - 5) : np.w ? ' ' + '★'.repeat(np.w) : ''), q.x, q.y, np.color, '#000', 4);
+      if (np.say && np.sayT > 0) {
+        g.font = `bold 13px ${FONT}`;
+        const w = g.measureText(np.say).width + 14;
+        g.fillStyle = '#fff'; rrect(g, q.x - w / 2, q.y - 38, w, 21, 7); g.fill();
+        g.fillStyle = '#222'; g.fillText(np.say, q.x, q.y - 23);
       }
     }
     // реплики
