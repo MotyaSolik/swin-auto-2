@@ -9,6 +9,7 @@ const PHONE_APPS = [
   { id: 'dodo', name: 'Dodo', icon: '🦤', color: '#ff7a1a' },
   { id: 'online', name: 'Онлайн', icon: '🌐', color: '#2fa4ff' },
   { id: 'delivery', name: 'Доставка', icon: '🚚', color: '#00acc1' },
+  { id: 'biz', name: 'Бизнесы', icon: '💼', color: '#c9a227' },
   { id: 'music', name: 'Музыка', icon: '🎵', color: '#3fbf6a' },
   { id: 'admin', name: 'Админ', icon: '🛡', color: '#d83030' },
   { id: 'settings', name: 'Настройки', icon: '⚙️', color: '#8a8296' },
@@ -98,7 +99,7 @@ const Phone = {
   },
 
   places() {
-    const L = [['bacon', 'Закусочная Ветчины'], ['factory', 'Мясокомбинат'], ['pier', 'Причал №5'], ['heli', 'Вертолётная площадка'], ['carshop', 'Автосалон «Хрю-Моторс»'], ['prison', 'Тюрьма «Свинарник»'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Портовый Банк'],
+    const L = [['bacon', 'Закусочная Ветчины'], ['factory', 'Мясокомбинат'], ['pier', 'Причал №5'], ['heli', 'Вертолётная площадка'], ['carshop', 'Автосалон «Хрю-Моторс»'], ['clothes', 'Бутик «Хрю-Шик»'], ['wash', 'Автомойка'], ['club', 'Клуб «Свиная Отбивная»'], ['prison', 'Тюрьма «Свинарник»'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Портовый Банк'],
       ['taxi', 'Такси «Якорь»'], ['pizza', 'Шаурма'], ['race', 'Старт гонок в доках'], ['arcade', 'Игротека'], ['home', 'Твой гараж'], ['lawyer', 'Адвокат Свинкин'], ['gunshop', 'Хрю-Ствол'], ['hospital', 'Больница'], ['police', 'Участок ППС']];
     return L.map(([id, name]) => ({ id, name, p: id === 'paint' ? nearestPaint() : World.places[id] })).filter(x => x.p);
   },
@@ -108,6 +109,7 @@ const Phone = {
     switch (this.screen) {
       case 'home': return phoneApps().map(a => ({ label: a.name, icon: a.icon, color: a.color, badge: a.id === 'sms' ? this.unread : a.id === 'dodo' ? Dodo.unread() : 0, act: () => this.app(a.id) }));
       case 'delivery': return Delivery.items();
+      case 'biz': return Biz.items();
       case 'music': {
         const L = MyMusic.list.length ? MyMusic.list : MyMusic.load();
         const it = [
@@ -160,7 +162,7 @@ const Phone = {
       case 'room': {
         if (!Net.room) { this.screen = 'online'; return this.items(); }
         const o = playerPos();
-        const it = [{ label: Net.room === NET_WORLD ? '🌍 Общий мир' : `${Net.open ? '📋' : '🔒'} Комната ${Net.room}`, sub: `Игроков: ${Net.count()}/${Net.room === NET_WORLD ? NET_WORLD_MAX : NET_MAX} · ${Net.open ? 'открытая' : 'по коду'} · ${Net.connected ? 'на связи' : 'нет связи...'}`, act() {} }];
+        const it = [...OnlineFun.items(), { label: Net.room === NET_WORLD ? '🌍 Общий мир' : `${Net.open ? '📋' : '🔒'} Комната ${Net.room}`, sub: `Игроков: ${Net.count()}/${Net.room === NET_WORLD ? NET_WORLD_MAX : NET_MAX} · ${Net.open ? 'открытая' : 'по коду'} · ${Net.connected ? 'на связи' : 'нет связи...'}`, act() {} }];
         // денежный топ: все игроки комнаты, включая меня, по убыванию денег
         const rich = Net.richest();
         const list = Object.keys(Net.players).map(id => ({ id, p: Net.players[id], m: Net.players[id].m || 0 }));
@@ -495,7 +497,7 @@ const Phone = {
       g.fillText(a ? a.icon : '⌂', cx, cy + 1); g.textBaseline = 'alphabetic';
     }
     // заголовок
-    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', delivery: '🚚 Хрю-Доставка', music: '🎵 Моя музыка', admin: '🛡 Админ', adminCars: '🛡 Машина', adminStory: '🛡 Миссии', adminRole: '🏷 Роль', adminBugs: '🐞 Баги', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
+    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', delivery: '🚚 Хрю-Доставка', biz: '💼 Бизнесы', music: '🎵 Моя музыка', admin: '🛡 Админ', adminCars: '🛡 Машина', adminStory: '🛡 Миссии', adminRole: '🏷 Роль', adminBugs: '🐞 Баги', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
     const titleFix = this.screen === 'keypad' ? (this.keypadFor === 'dodo' ? 'ID в Dodo' : 'Код комнаты') : null;
     g.textAlign = 'left'; g.font = `${fs * 1.2}px ${FONT}`; g.fillStyle = '#ffffff';
     g.fillText(titleFix || title, sx + 40, sy + sh * 0.09);

@@ -211,6 +211,9 @@ const World = {
       ['gunshop', L * 0.18, N * 0.5, PLC.gunshop, '#c0392b'],
       ['prison', L * 0.12, N * 0.18, PLC.prison, '#6a6a72'],
       ['carshop', L * 0.4, N * 0.3, PLC.carshop, '#00acc1'],
+      ['wash', L * 0.3, N * 0.82, 'АВТОМОЙКА', '#4fc3ff'],
+      ['club', L * 0.62, N * 0.6, 'КЛУБ «СВИНАЯ ОТБИВНАЯ»', '#8e2bd8'],
+      ['clothes', L * 0.46, N * 0.38, 'БУТИК «ХРЮ-ШИК»', '#ff6fa8'],
     ];
     for (const [id, px, py, label, roof] of defs) {
       const cands = this.buildings
@@ -303,6 +306,15 @@ const World = {
     }
     return best;
   },
+
+  // вода для катеров: водные тайлы и открытое море за краем карты (восток)
+  waterAt(px, py) {
+    const M = this.N * T;
+    if (px > M) return px < M + 2400 && py > -1200 && py < M + 1200;
+    if (px < 0 || py < 0 || py >= M) return false;
+    return this.type(Math.floor(px / T), Math.floor(py / T)) === TL.WATER;
+  },
+  grip: 1,
 
   // высота дома (как в 3D): этажи по 23, плюс парапет; контейнеры — 26/52
   bHeightOf(b) { return b.cont ? (b.hgt > 0.5 ? 52 : 26) : Math.max(1, Math.round(b.hgt * 3)) * 23 + 9; },

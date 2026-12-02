@@ -83,7 +83,45 @@ const CarModel = {
       parts.push({ geo: GEO.wheelHi, m: M4(sx, wheelR, sz * (Wd / 2 + 0.72), 0, 0, 0, wheelR * 0.62, wheelR * 0.62, 0.5), color: chrome, group: 1 });
       parts.push({ geo: GEO.wheelHi, m: M4(sx, wheelR, sz * (Wd / 2 + 0.98), 0, 0, 0, wheelR * 0.25, wheelR * 0.25, 0.3), color: '#55575c', group: 1 });
     }
-    if (model === 'heli') {
+    if (m.bike) {   // мотоциклы: два колеса, бак, седло, руль и гонщик в шлеме
+      parts.length = 0;
+      const ch = model === 'chopper', wr = ch ? 4.6 : 4.2, ax = L / 2 - wr - 0.5;
+      for (const sx of [ax, -ax]) {
+        parts.push({ geo: GEO.wheelHi, m: M4(sx, wr, 0, 0, 0, 0, wr, wr, 2.4), color: black, group: 1 });
+        parts.push({ geo: GEO.wheelHi, m: M4(sx, wr, 0, 0, 0, 0, wr * 0.55, wr * 0.55, 2.6), color: chrome, group: 1 });
+      }
+      B(-ax, ax, wr - 0.6, wr + 0.6, 1.6, '#333', 1);                                   // рама
+      if (ch) {
+        B(-2, 6, wr + 1, wr + 5, 6, paint, 0);                                          // бак
+        B(-9, -2, wr + 1.2, wr + 3, 6.5, '#1a1a1a', 1);                                 // седло
+        parts.push({ geo: GEO.cylLo, m: M4(ax - 2, wr + 6, 0, 0, 0, 0.6, 0.7, 12, 0.7), color: chrome, group: 1 });   // вилка
+        B(ax - 6, ax - 5, wr + 10, wr + 15, 10, chrome, 1);                             // высокий руль
+        B(-ax - 1, -2, 2.5, 3.5, 2, chrome, 1, 4);                                      // выхлоп
+      } else {
+        B(-3, 7, wr + 1, wr + 5.5, 6, paint, 0);
+        B(-10, -3, wr + 2, wr + 4, 6, '#1a1a1a', 1);
+        B(ax - 4, ax + 1, wr + 2, wr + 7, 7, paint, 0);                                  // обтекатель
+        parts.push({ geo: GEO.cylLo, m: M4(ax - 1, wr + 4, 0, 0, 0, 0.35, 0.6, 9, 0.6), color: chrome, group: 1 });
+        B(ax - 5, ax - 4, wr + 8, wr + 9, 9, '#222', 1);                                // руль
+      }
+      B(ax + 0.5, ax + 1.5, wr + 5, wr + 7, 3, hl, 1); B(-ax - 1.5, -ax - 0.5, wr + 3, wr + 4.5, 3, tl, 1);
+      // гонщик
+      parts.push({ geo: GEO.sph, m: M4(-4.5, wr + 9.5, 0, 0, 0, ch ? 0.25 : -0.35, 4.2, 6, 4.6), color: '#2a2a30', group: 1 });
+      parts.push({ geo: GEO.sph, m: M4(ch ? -3.5 : -1.5, wr + 17, 0, 0, 0, 0, 3.6, 3.6, 3.6), color: ch ? '#26282c' : '#ff5c7a', group: 1 });
+      B(ch ? -1 : 1, ch ? 0.2 : 2.2, wr + 16, wr + 18, 4, '#1a2a3a', 1);                // визор
+      for (const z of [-3, 3]) parts.push({ geo: GEO.cylLo, m: M4(-1, wr + 6, z, 0, 0, 1.1, 1.3, 9, 1.3), color: '#2a2a30', group: 1 });
+    } else if (m.boat) {   // катер: заострённый корпус, палуба, стекло, мотор
+      parts.length = 0;
+      const sh = new THREE.Shape(); sh.moveTo(-L / 2, -Wd / 2); sh.lineTo(L * 0.12, -Wd / 2); sh.quadraticCurveTo(L * 0.42, -Wd / 2, L / 2, 0); sh.quadraticCurveTo(L * 0.42, Wd / 2, L * 0.12, Wd / 2); sh.lineTo(-L / 2, Wd / 2); sh.closePath();
+      const hull = new THREE.ExtrudeGeometry(sh, { depth: 7, bevelEnabled: true, bevelThickness: 1, bevelSize: 1, bevelSegments: 2, curveSegments: 8 }).rotateX(-Math.PI / 2);
+      parts.push({ geo: hull, m: M4(0, 1, 0), color: paint, group: 0 });
+      parts.push({ geo: hull, m: M4(0, 0.2, 0, 0, 0, 0, 1.02, 0.3, 1.02), color: '#1d3d8f', group: 1 });   // полоса у воды
+      B(-L / 2 + 3, L * 0.2, 8.2, 9, Wd - 4, '#c9a27a', 1);                                               // палуба
+      B(L * 0.05, L * 0.12, 9, 15, Wd - 5, glass2, 1);                                                    // ветровое стекло
+      B(-L * 0.3, -L * 0.15, 9, 12, Wd - 6, '#2e6fd1', 1);                                                // сиденья
+      B(-L / 2 - 3, -L / 2 + 1, 4, 14, 5, '#1a1a1e', 1);                                                  // мотор
+      B(L * 0.3, L * 0.34, 9, 10, 2, hl, 1);
+    } else if (model === 'heli') {
       parts.length = 0;
       parts.push({ geo: GEO.sph, m: M4(6, 16, 0, 0, 0, 0, 17, 11, 10), color: paint, group: 0 });              // кабина
       parts.push({ geo: GEO.sph, m: M4(14, 18, 0, 0, 0, 0, 10, 8, 8.4), color: glass, group: 1 });             // стекло
@@ -193,8 +231,9 @@ const CarModel = {
 const PigModel = {
   cache: new Map(),
   // тело одной сборкой (вершинные цвета), конечности — отдельно для анимации
-  body(shirt, skin, hat, kind) {
-    const key = shirt + skin + (hat || '') + kind;
+  body(shirt, skin, hat, kind, look) {
+    const lk = kind === 'player' ? (look || { hat: 'gold', glasses: 'shades' }) : null;
+    const key = shirt + skin + (hat || '') + kind + (lk ? lk.hat + lk.glasses : '');
     if (this.cache.has(key)) return this.cache.get(key);
     const parts = [], S = (geo, m, color) => parts.push({ geo, m, color });
     const dark = shade(skin, -0.22), eye = '#1a1012';
@@ -209,11 +248,20 @@ const PigModel = {
     S(GEO.sphLo, M4(9.05, 22.3, -1.1, 0, 0, 0, 0.6, 0.85, 0.55), '#5a2333');
     for (const z of [-1, 1]) {
       S(GEO.cone, M4(-0.6, 28.2, z * 3.9, z * 0.45, 0, 0.25, 2.3, 4.6, 1.5), dark);  // уши
-      if (kind !== 'player') { S(GEO.sphLo, M4(6.0, 24.5, z * 2.5, 0, 0, 0, 1.0, 1.25, 1.0), '#ffffff'); S(GEO.sphLo, M4(6.85, 24.5, z * 2.45, 0, 0, 0, 0.5, 0.75, 0.55), eye); }
+      if (!lk || lk.glasses === 'none') { S(GEO.sphLo, M4(6.0, 24.5, z * 2.5, 0, 0, 0, 1.0, 1.25, 1.0), '#ffffff'); S(GEO.sphLo, M4(6.85, 24.5, z * 2.45, 0, 0, 0, 0.5, 0.75, 0.55), eye); }
     }
     S(GEO.torus, M4(-6.9, 12, 0, 0, Math.PI / 2, 0, 1.4, 1.4, 1.4), skin);           // хвостик-закорючка
+    if (lk) {   // одежда игрока из «Хрю-Шик»
+      if (lk.glasses === 'shades') S(GEO.box, M4(6.4, 24.6, 0, 0, 0, 0, 1.3, 2.1, 8.4), '#0d0d0f');
+      if (lk.glasses === 'hearts') for (const z of [-1, 1]) S(GEO.sphLo, M4(6.6, 24.6, z * 2.4, 0, 0, 0, 0.6, 1.7, 1.8), '#ff3d8b');
+      hat = null;
+      if (lk.hat === 'gold') { S(GEO.cyl, M4(0.8, 28.9, 0, 0, 0, 0, 4.6, 4.2, 4.6), '#c9a227'); S(GEO.cyl, M4(0.8, 27.1, 0, 0, 0, 0, 7.6, 0.7, 7.6), '#c9a227'); S(GEO.cyl, M4(0.8, 27.8, 0, 0, 0, 0, 4.7, 1.1, 4.7), '#1b1b1b'); }
+      if (lk.hat === 'cap') { S(GEO.sphHi, M4(0.6, 27.6, 0, 0, 0, 0, 5.4, 3, 5.6), '#e74c3c'); S(GEO.box, M4(-5.4, 27.2, 0, 0, 0, 0.1, 5, 0.6, 6.4), '#c0392b'); }
+      if (lk.hat === 'cowboy') { S(GEO.cyl, M4(0.8, 27.3, 0, 0, 0, 0, 9.5, 0.7, 9.5), '#8a5a2a'); S(GEO.cyl, M4(0.8, 29.5, 0, 0, 0, 0, 4.6, 4.4, 4.4), '#7a4a22'); S(GEO.cyl, M4(0.8, 28, 0, 0, 0, 0, 4.7, 0.8, 4.5), '#3a2a1a'); }
+      if (lk.hat === 'crown') { S(GEO.cyl, M4(0.8, 28.8, 0, 0, 0, 0, 4.6, 2.8, 4.6), '#ffcc33'); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; S(GEO.cone, M4(0.8 + Math.cos(a) * 3.6, 31.6, Math.sin(a) * 3.6, 0, 0, 0, 1.2, 3.2, 1.2), '#ffcc33'); } S(GEO.sphLo, M4(5.3, 28.8, 0, 0, 0, 0, 0.9, 0.9, 0.9), '#d83030'); }
+      if (lk.hat === 'bow') { S(GEO.sphLo, M4(0.5, 29.2, 0, 0, 0, 0, 1.5, 1.4, 1.5), '#ff3d8b'); for (const z of [-1, 1]) S(GEO.cone, M4(0.5, 29.2, z * 2.6, z * Math.PI / 2, 0, 0, 2.2, 4, 1.2), '#ff3d8b'); }
+    }
     if (kind === 'player') {
-      S(GEO.box, M4(6.4, 24.6, 0, 0, 0, 0, 1.3, 2.1, 8.4), '#0d0d0f');              // очки
       S(new THREE.TorusGeometry(5.2, 0.55, 6, 18), M4(1.3, 17.2, 0, Math.PI / 2, 0, 0.25), '#ffd54a'); // цепь
     }
     if (kind === 'maxim') {   // бантик и блёстки
@@ -831,6 +879,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       o.roll = lerp(o.roll || 0, roll, 0.2);
       m.position.set(c.x, (wreck ? -0.8 : 0) + (c.alt || 0), c.y);
       m.rotation.y = -c.a; m.rotation.x = o.roll; m.rotation.z = 0;
+      if (c.m.bike) { o.lean = lerp(o.lean || 0, -(c.ctl.st || 0) * clamp(sp / 260, 0, 1) * 0.5, 0.15); m.rotation.x = o.lean; }
+      if (c.m.boat) { m.position.y = -4 + Math.sin(G.time * 2.2 + c.x * 0.01) * 0.9; m.rotation.z = clamp(c.fwd() / 2500, -0.05, 0.12) + Math.sin(G.time * 1.7 + c.y * 0.01) * 0.03; m.rotation.x = Math.sin(G.time * 1.3) * 0.03; }
       if (o.rotor) {   // винты крутятся, вертолёт клюёт носом на скорости
         const spin = (c.rotor || 0) * 32 * dtGlobal();
         o.rotor.rotation.y += spin; o.tail.rotation.z += spin * 1.6;
@@ -852,9 +902,9 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
   },
 
   // ---------- свинки ----------
-  makePig(shirt, skin, hat, kind) {
+  makePig(shirt, skin, hat, kind, look) {
     const root = new THREE.Group();
-    const body = new THREE.Mesh(PigModel.body(shirt, skin, hat, kind), this.M.vcol);
+    const body = new THREE.Mesh(PigModel.body(shirt, skin, hat, kind, look), this.M.vcol);
     body.castShadow = true;
     root.add(body);
     const sk = this.colMat(skin), pants = this.colMat(kind === 'player' ? '#2a2a30' : shade(shirt, -0.25)), sh = this.colMat(shirt);
@@ -902,15 +952,22 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     for (const id in Net.players) {
       const np = Net.players[id];
       if (np.ghost || !isOnScreen(np.rx, np.ry, 60)) continue;
-      const key = 'net:' + id + np.color;
+      const fl = Look.parse(np.lk), key = 'net:' + id + np.color + (np.lk || '');
       let o = this.pigMeshes.get(key);
-      if (!o) { o = this.makePig(np.color, '#ffb3c6', '#c9a227', 'player'); this.scene.add(o.root); this.pigMeshes.set(key, o); }
+      if (!o) { o = this.makePig(fl && fl.shirt !== '#1b1b1b' ? fl.shirt : np.color, '#ffb3c6', '#c9a227', 'player', fl); this.scene.add(o.root); this.pigMeshes.set(key, o); }
       o.seen = this.frameId; o.root.visible = true;
       const down = np.st === 'stun' || np.st === 'wasted';
       this.posePig(o, np.rx, np.ry, np.ra, Math.hypot(np.vx, np.vy) > 10 ? G.time * 0.8 : 0, false, down, np.st === 'stun' ? G.time * 10 : 0);
       this.shadow(np.rx, np.ry, 22, 22, np.ra);
     }
     for (const [p, o] of this.pigMeshes) if (o.seen !== this.frameId) { this.scene.remove(o.root); this.pigMeshes.delete(p); }
+    const lkKey = Look.key();
+    if (this.playerLook !== lkKey) {   // сменил одежду — пересобираем свина
+      this.playerLook = lkKey; const L = Look.get();
+      if (this.player) this.scene.remove(this.player.root);
+      this.player = this.makePig(L.shirt, '#ffb3c6', '#c9a227', 'player', L); this.scene.add(this.player.root);
+      if (this.heroPig && this.heroScene) { this.heroScene.remove(this.heroPig.root); this.heroPig = this.makePig(L.shirt, '#ffb3c6', '#c9a227', 'player', L); this.heroScene.add(this.heroPig.root); }
+    }
     const pl = this.player;
     pl.root.visible = G.state !== 'title' && G.state !== 'splash' && G.state !== 'jail' && !P.car && !this.fp;
     if (pl.root.visible) {
@@ -1089,6 +1146,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       this.sun.position.copy(this.sun.target.position).addScaledVector(d, 1500);
     }
     this.dayNight();
+    this.weather(dt);
     this.updatePoliceHeli(dt);
     if (this.waveTex) { this.waveTex.offset.x = G.time * 0.004; this.waveTex.offset.y = Math.sin(G.time * 0.3) * 0.01; }
     this.ren.render(this.scene, this.cam);
@@ -1102,7 +1160,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       sc.add(new THREE.HemisphereLight(0xfff0f6, 0x553344, 1.6));
       const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1, 1.4, 1.2); sc.add(key);
       const rim = new THREE.DirectionalLight(0xff8fc0, 2.5); rim.position.set(-1.2, 0.6, -1); sc.add(rim);
-      this.heroPig = this.makePig('#1b1b1b', '#ffb3c6', '#c9a227', 'player');
+      const L0 = Look.get(); this.heroPig = this.makePig(L0.shirt, '#ffb3c6', '#c9a227', 'player', L0);
       sc.add(this.heroPig.root);
       this.heroCam = new THREE.PerspectiveCamera(30, 1, 1, 400);
     }
@@ -1251,11 +1309,45 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     if (!h.leave) this.shadow(h.x, h.y, 80, 40, h.a, World.heightAt(h.x, h.y));
   },
 
+  // ---------- погода: дождь, туман, молнии, мокрый асфальт ----------
+  weather(dt) {
+    const Wt = Weather;
+    if (!this.rainMesh) {
+      const n = 1600, pos = new Float32Array(n * 6), R = mulberry32(9);
+      this.rainDrops = [];
+      for (let i = 0; i < n; i++) this.rainDrops.push({ x: (R() - 0.5) * 1400, y: R() * 700, z: (R() - 0.5) * 1400 });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      this.rainMesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#b8d0ff', transparent: true, opacity: 0, depthWrite: false }));
+      this.rainMesh.frustumCulled = false; this.scene.add(this.rainMesh);
+      this.groundMats = [];
+      this.scene.traverse(o => { if (o.material && o.material.map && o.material.alphaTest > 0) this.groundMats.push(o.material); });
+    }
+    const r = Wt.rain, m = this.rainMesh;
+    m.visible = r > 0.02 && G.state !== 'title';
+    if (m.visible) {
+      const A = m.geometry.attributes.position.array, c = this.cam.position, fall = 900 * dt, wind = 120 * dt;
+      this.rainDrops.forEach((d, i) => {
+        d.y -= fall; d.x += wind;
+        if (d.y < 0) { d.y += 700; d.x = (Math.random() - 0.5) * 1400; d.z = (Math.random() - 0.5) * 1400; }
+        const x = c.x + d.x, y = c.y - 350 + d.y, z = c.z + d.z, j = i * 6;
+        A[j] = x; A[j + 1] = y; A[j + 2] = z; A[j + 3] = x - 4; A[j + 4] = y + 26; A[j + 5] = z;
+      });
+      m.geometry.attributes.position.needsUpdate = true;
+      m.material.opacity = 0.45 * r;
+    }
+    // мокрый асфальт темнее, туман гуще, при молнии всё вспыхивает
+    const wet = 1 - r * 0.28;
+    for (const gm of this.groundMats) gm.color.setRGB(wet, wet, wet * 1.04);
+    if (Wt.fog > 0.01) { this.scene.fog.near *= 1 - Wt.fog * 0.75; this.scene.fog.far *= 1 - Wt.fog * 0.65; this.scene.fog.color.lerp(new THREE.Color('#b9c4cc'), Wt.fog * 0.6 * (1 - this.nightK * 0.7)); }
+    if (r > 0.02) { this.sun.intensity *= 1 - r * 0.55; this.scene.fog.color.multiplyScalar(1 - r * 0.25); this.skyMesh.material.color.multiplyScalar(1 - r * 0.4); }
+    if (Wt.flashT > 0) { const f = Wt.flashT / 0.35; this.hemi.intensity += 3 * f; this.skyMesh.material.color.lerp(new THREE.Color('#ffffff'), f * 0.6); }
+  },
+
   // часы на экране
   drawClock(g) {
     if (!this.ok) return;
     const h = this.hours(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-    const night = this.nightK > 0.5, t = `${night ? '🌙' : '☀'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    const night = this.nightK > 0.5, t = `${night ? '🌙' : '☀'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${Weather.icon() ? ' ' + Weather.icon() : ''}`;
     g.font = `15px ${FONT}`; g.textAlign = 'center';
     const w = g.measureText(t).width + 22, x = W / 2, y = 8;
     g.fillStyle = 'rgba(0,0,0,0.45)'; rrect(g, x - w / 2, y, w, 24, 12); g.fill();

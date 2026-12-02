@@ -95,6 +95,8 @@ const Jail = {
 const CARSHOP = [
   { m: 'compact', price: 2500 }, { m: 'sedan', price: 4000 }, { m: 'taxi', price: 4500 }, { m: 'pickup', price: 5000 },
   { m: 'van', price: 5500 }, { m: 'truck', price: 7000 }, { m: 'sausage', price: 8000 }, { m: 'gang', price: 14000 },
+  { m: 'moto', price: 3000, note: 'Шустрый мотоцикл: проскочит в любую щель' }, { m: 'chopper', price: 4500, note: 'Чоппер для настоящих кабанов' },
+  { m: 'boat', price: 9000, note: 'Ждёт тебя у Причала №5' },
   { m: 'sports', price: 18000 }, { m: 'police', price: 25000, note: 'Списанный патруль. Мигалка работает!' }, { m: 'heli', price: 45000, note: 'Летает! Пробел — вверх, C — вниз' },
 ];
 const SHOP_COLORS = ['#d23c3c', '#2e6fd1', '#e8e8e8', '#26282c', '#f0c419', '#7d4ad1', '#e67e22', '#1fa37a', '#ff8fb1', '#00acc1'];
@@ -140,6 +142,11 @@ const CarShop = {
     const it = this.item();
     if (P.money < it.price) { HUD.toast('Не хватает денег'); return; }
     P.money -= it.price; Sfx.cash();
+    if (it.m === 'boat') {   // катер — к причалу
+      const pr = World.places.pier, c = new Car('boat', pr.x + T * 1.2, pr.y, 0, this.color());
+      G.cars.push(c); this.close(); Phone.waypoint = { x: pr.x, y: pr.y, name: 'Твой катер у Причала №5' };
+      HUD.big('КАТЕР ТВОЙ!', 'Он ждёт у Причала №5 — метка в GPS', '#7fd4ff', 3); Save.save(); return;
+    }
     const pl = this.place(), r = World.nearestTile(pl.x, pl.y, it.m === 'heli' ? [TL.LOT, TL.WALK, TL.ROAD] : [TL.ROAD]);
     for (const q of G.cars) if (d2(q.x, q.y, r.x, r.y) < 70 * 70) q.dead = true;
     const c = new Car(it.m, r.x, r.y, 0, this.color());

@@ -29,3 +29,7 @@ APK собирает GitHub Actions (`.github/workflows/android.yml`) и вык�
 ## Музыка
 
 Музыка радио — Tanner Helland, [free-music](https://github.com/tannerhelland/free-music), лицензия CC BY 4.0 (см. `assets/music/CREDITS.txt`).
+
+## Версия 2.1 (бета для тестеров)
+
+Мотоциклы и катера, бизнесы с доходом и наездами банды, бутик одежды «Хрю-Шик», погода (дождь, гроза, туман), задания Максима Фембоя, онлайн-гонки и «Копы и бандиты», обучение для новичков. Код — `js/content21.js`.

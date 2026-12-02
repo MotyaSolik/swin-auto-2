@@ -10,11 +10,14 @@ const MODELS = {
   truck: { name: 'Сало-Трак', l: 74, w: 30, max: 280, acc: 170, grip: 8, turn: 2.0, mass: 2.6, hp: 230, value: 900 },
   police: { name: 'ППС «Патруль»', l: 50, w: 25, max: 490, acc: 430, grip: 10, turn: 3.1, mass: 1.25, hp: 140, value: 1500 },
   sausage: { name: 'Сосиско-Мобиль', l: 54, w: 27, max: 340, acc: 250, grip: 8, turn: 2.6, mass: 1.5, hp: 120, value: 900 },
+  moto: { name: 'Хрюкати', l: 30, w: 10, max: 600, acc: 600, grip: 10.5, turn: 3.6, mass: 0.45, hp: 60, value: 1600, bike: true },
+  chopper: { name: 'Сало-Харлей', l: 34, w: 11, max: 500, acc: 460, grip: 9.5, turn: 3.0, mass: 0.6, hp: 75, value: 2200, bike: true },
+  boat: { name: 'Хрю-Катер', l: 46, w: 18, max: 520, acc: 320, grip: 2.6, turn: 2.2, mass: 1.2, hp: 140, value: 3000, boat: true },
   heli: { name: 'Хрюкоптер', l: 62, w: 20, max: 520, acc: 300, grip: 10, turn: 2.0, mass: 1.4, hp: 170, value: 6000, heli: true },
   gang: { name: 'Кабан GT', l: 48, w: 25, max: 470, acc: 420, grip: 9.5, turn: 3.0, mass: 1.15, hp: 110, value: 1800 },
 };
 const CAR_COLORS = ['#d23c3c', '#2e6fd1', '#e8e8e8', '#26282c', '#f0c419', '#7d4ad1', '#e67e22', '#1fa37a', '#8a8f99', '#c2185b', '#6d4c41', '#00acc1', '#ff8fb1'];
-const TRAFFIC_MIX = ['compact', 'compact', 'sedan', 'sedan', 'sedan', 'pickup', 'van', 'taxi', 'taxi', 'truck', 'sports', 'sausage'];
+const TRAFFIC_MIX = ['compact', 'compact', 'sedan', 'sedan', 'sedan', 'pickup', 'van', 'taxi', 'taxi', 'truck', 'sports', 'sausage', 'moto', 'chopper'];
 const RADIO = ['Хрюк FM', 'Радио «Помойка» 101.3', 'Свиношансон', 'Lo-Fi Корыто', 'Желудь-Джаз', 'Радио «Визг»', 'Бекон-Рок 88.8', 'Радио «Маяк Окорока»', 'Шпроты FM'];
 
 let CAR_ID = 0;
@@ -22,7 +25,7 @@ class Car {
   constructor(model, x, y, a, color) {
     this.id = ++CAR_ID; this.model = model; this.m = MODELS[model];
     this.x = x; this.y = y; this.a = a; this.vx = 0; this.vy = 0; this.av = 0;
-    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : model === 'sausage' ? '#ffd23f' : model === 'heli' ? '#2a6fdb' : pick(CAR_COLORS));
+    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : model === 'sausage' ? '#ffd23f' : model === 'heli' ? '#2a6fdb' : model === 'boat' ? '#f4f4f4' : model === 'chopper' ? '#26282c' : pick(CAR_COLORS));
     this.alt = 0; this.valt = 0; this.rotor = 0;
     this.hp = this.m.hp; this.state = 'ok'; this.burn = 0;
     this.driver = null; this.ctl = { th: 0, st: 0, hb: false };
@@ -43,7 +46,8 @@ function carHitsWorld(c, x, y, a) {
   const pts = [hl, hw, hl, -hw, -hl, hw, -hl, -hw, 0, hw, 0, -hw];
   for (let i = 0; i < 12; i += 2) {
     const lx = pts[i], ly = pts[i + 1];
-    if (World.solid(x + lx * ca - ly * sa, y + lx * sa + ly * ca)) return true;
+    const px = x + lx * ca - ly * sa, py = y + lx * sa + ly * ca;
+    if (c.m.boat ? !World.waterAt(px, py) : World.solid(px, py)) return true;
   }
   return false;
 }
@@ -118,7 +122,7 @@ function stepCar(c, dt) {
   vf -= vf * (th === 0 ? 0.9 : 0.2) * dt;
   if (hb) vf -= vf * 1.6 * dt;
   if (Math.abs(vf) < 4 && th === 0) vf = 0;
-  const grip = hb ? 1.7 : m.grip;
+  const grip = (hb ? 1.7 : m.grip) * (m.boat ? 1 : World.grip || 1);   // в дождь сцепление хуже
   c.slip = Math.max(0, (Math.abs(vr) - 70) / 120) + (hb && Math.abs(vf) > 90 ? 0.6 : 0) + (th < 0 && vf > 160 ? 0.4 : 0);
   vr *= Math.exp(-grip * dt);
   const sp = clamp(vf / 150, -1, 1);
@@ -154,7 +158,7 @@ function carCircles(c) {
 
 // машина врезается в дерево или столб: выталкиваем, гасим скорость, мнём кузов
 function carVsProps(c) {
-  if ((c.alt || 0) > 40) return;
+  if ((c.alt || 0) > 40 || c.m.boat) return;
   const circ = carCircles(c), r = c.m.w / 2;
   for (let k = 0; k < 4; k += 2) {
     const h = World.propHit(circ[k], circ[k + 1], r);
@@ -235,6 +239,10 @@ function resolveCarPair(a, b, h) {
 
 function damageCar(c, amt) {
   if (c.state === 'wreck' || amt <= 0) return;
+  if (c.m.bike && c === P.car && amt > 18 && c.speed > 150) {   // с мотоцикла на ударе слетаешь
+    const v = c.speed; Game.exitCar(true); P.vx = c.vx * 0.6; P.vy = c.vy * 0.6; P.stun = 1.2; takeHit(Math.min(30, v * 0.05));
+    HUD.say('Вылетел из седла!', '#ffb040', 2); if (P.hp <= 0) { P.hp = 0; Game.wasted('Неудачное сальто с мотоцикла'); }
+  }
   c.hp -= amt;
   if (c.hp <= 0 && c.state === 'ok') {
     c.state = 'burning'; c.burn = 3.3; c.hp = 0;
@@ -290,6 +298,10 @@ function postCar(c, dt) {
     if (c.smokeT <= 0) { c.smokeT = c.hp < c.m.hp * 0.15 ? 0.05 : 0.12; FX.smoke(c.x + Math.cos(c.a) * c.m.l * 0.35, c.y + Math.sin(c.a) * c.m.l * 0.35, c.hp < c.m.hp * 0.15); }
   } else if (c.state === 'wreck' && Math.random() < 0.1) FX.smoke(c.x, c.y, true);
   if (c.honk > 0) { c.honk -= dt; }
+  if (c.m.boat && c.speed > 70 && isOnScreen(c.x, c.y, 100) && Math.random() < 0.6) {   // пенный след за катером
+    const ca = Math.cos(c.a), sa = Math.sin(c.a);
+    FX.add({ type: 'smoke', x: c.x - ca * c.m.l * 0.55 + rand(-4, 4), y: c.y - sa * c.m.l * 0.55 + rand(-4, 4), vx: -c.vx * 0.15 + rand(-20, 20), vy: -c.vy * 0.15 + rand(-20, 20), life: 0, max: rand(0.8, 1.4), size: rand(5, 9), grow: 10, c: 245, h: -18 });
+  }
 
   // следы шин
   if (c.slip > 0.15 && c.speed > 60 && isOnScreen(c.x, c.y, 100)) {

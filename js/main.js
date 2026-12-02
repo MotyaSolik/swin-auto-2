@@ -117,10 +117,11 @@ const Touch = {
     }
     if (G.state === 'win') { if (type === 'start') Pressed.Enter = true; return; }
     if (G.state === 'map') { if (type === 'start') Pressed.Escape = true; return; }
-    if (G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'jail') { const t = e.changedTouches[0]; if (type === 'start' && t) G.click = { x: t.clientX, y: t.clientY }; return; }
+    if (G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'clothes' || G.state === 'jail') { const t = e.changedTouches[0]; if (type === 'start' && t) G.click = { x: t.clientX, y: t.clientY }; return; }
     const L = this.layout();
     for (const t of e.changedTouches) {
       const x = t.clientX, y = t.clientY, id = t.identifier;
+      if (type === 'start' && Tutorial.click({ x, y })) continue;
       if (type === 'start') {
         const b = this.hitBtn(L, x, y);
         if (b) { this.btn[id] = b.id; this.press(b.id); continue; }
@@ -259,7 +260,8 @@ canvas.addEventListener('mousedown', e => {
   Sfx.init();
   if (G.state === 'splash') { G.splashSkip = true; return; }
   if (G.state === 'minigame') { HJ.pointer(e.clientX, e.clientY, true); return; }
-  if (G.state === 'title' || G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'jail') G.click = { x: e.clientX, y: e.clientY };
+  if (G.state === 'play') Tutorial.click({ x: e.clientX, y: e.clientY });
+  if (G.state === 'title' || G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'clothes' || G.state === 'jail') G.click = { x: e.clientX, y: e.clientY };
 });
 
 // ---------- Состояние ----------
@@ -305,7 +307,7 @@ const Game = {
       const c = new Car(m, sp.x, sp.y, sp.a, col);
       c.parked = true; c.spot = k; G.cars.push(c);
     });
-    spawnHeli();
+    spawnHeli(); spawnBoat();
     for (let i = 0; i < 30; i++) spawnLaneCar(pick(TRAFFIC_MIX), G.cam.x, G.cam.y, 0, 1400, { visible: true });
   },
 
@@ -321,6 +323,8 @@ const Game = {
     setTimeout(() => { Support.ensure(); Support.start(); }, 1500);
     Lights.hackT = 0; Dodo.newsT = 0; Dodo.fillerT = rand(120, 240);
     G.weapons = (d && d.weapons) || { owned: {}, cur: 'fist' }; Weapons.shots = [];
+    G.biz = (d && d.biz) || null; G.look = (d && d.look) || null;
+    if (!d) setTimeout(() => Tutorial.start(), 3500); else Tutorial.on = false;
     Missions.cur = null; Missions.nextDef = null; Police.clearWanted();
     Phone.msgs = (d && d.msgs) || []; Phone.unread = 0; Phone.waypoint = null;
     if (G.dodo.order) Phone.waypoint = { x: G.dodo.order.x, y: G.dodo.order.y, name: 'Точка Кабан-Логистик', dealer: true };
@@ -357,7 +361,7 @@ const Game = {
     let best = null, bd = 1e9;
     for (const c of G.cars) {
       if (c.state === 'wreck' || (c.alt || 0) > 6) continue;
-      const d = dist(c.x, c.y, P.x, P.y), lim = c.m.l / 2 + 26;
+      const d = dist(c.x, c.y, P.x, P.y), lim = c.m.l / 2 + 26 + (c.m.boat ? 50 : 0);
       if (d < lim && d < bd) { bd = d; best = c; }
     }
     return best;
@@ -393,7 +397,13 @@ const Game = {
     }
     const ca = Math.cos(c.a), sa = Math.sin(c.a), off = c.m.w / 2 + 14;
     const opts = [[sa * off, -ca * off], [-sa * off, ca * off], [ca * (c.m.l / 2 + 14), sa * (c.m.l / 2 + 14)], [-ca * (c.m.l / 2 + 14), -sa * (c.m.l / 2 + 14)]];
-    let ok = opts.find(([dx, dy]) => !World.solid(c.x + dx, c.y + dy)) || [0, 0];
+    let ok = opts.find(([dx, dy]) => !World.solid(c.x + dx, c.y + dy));
+    if (!ok && c.m.boat && !quiet) {   // с катера сходим на ближайший берег
+      const s = World.nearestTile(c.x, c.y, [TL.SAND, TL.WALK, TL.LOT, TL.ROAD, TL.PARK, TL.GRASS], 2);
+      if (d2(s.x, s.y, c.x, c.y) > 120 * 120 || World.solid(s.x, s.y)) { HUD.say('Подплыви к берегу!', '#7fd4ff', 2); return; }
+      ok = [s.x - c.x, s.y - c.y];
+    }
+    ok = ok || [0, 0];
     P.x = c.x + ok[0]; P.y = c.y + ok[1]; P.a = c.a; P.vx = 0; P.vy = 0;
     const sp = c.speed;
     c.driver = null; c.ctl.th = 0; c.ctl.st = 0;
@@ -553,6 +563,15 @@ function simWorld(dt) {
 }
 
 // вертолёт на площадке: если улетел или сгорел — новый появится, когда игрок далеко
+// катер у Причала №5 (если уплыл или утонул — новый появится, когда игрок далеко)
+function spawnBoat() {
+  const pr = World.places.pier; if (!pr) return;
+  const x = pr.x + T * 1.2, y = pr.y;
+  if (!World.waterAt(x, y)) return;
+  if (G.cars.some(c => c.m.boat && c.state === 'ok' && d2(c.x, c.y, x, y) < 400 * 400)) return;
+  const c = new Car('boat', x, y, 0); c.parked = true; G.cars.push(c);
+}
+
 function spawnHeli() {
   const hp = World.places.heli; if (!hp) return;
   if (G.cars.some(c => c.m.heli && c.state === 'ok' && d2(c.x, c.y, hp.x, hp.y) < 300 * 300)) return;
@@ -563,7 +582,7 @@ function manageSpawns(dt) {
   G.spawnT -= dt;
   if (G.spawnT > 0) return;
   G.spawnT = 0.35;
-  { const hp = World.places.heli, o2 = playerPos(); if (hp && d2(o2.x, o2.y, hp.x, hp.y) > 900 * 900) spawnHeli(); }
+  { const hp = World.places.heli, o2 = playerPos(); if (hp && d2(o2.x, o2.y, hp.x, hp.y) > 900 * 900) spawnHeli(); const pr = World.places.pier; if (pr && d2(o2.x, o2.y, pr.x, pr.y) > 900 * 900) spawnBoat(); }
   const o = G.state === 'title' ? G.cam : playerPos();
   // удаляем далёкое
   for (const c of G.cars) {
@@ -631,6 +650,7 @@ function updateCamera(dt) {
 // ---------- Обновление ----------
 function update(dt) {
   G.time += dt;
+  Weather.update(dt);
   Radio.update();
   HUD.update(dt);
   if (G.state !== 'title') Net.update(dt);
@@ -662,6 +682,7 @@ function update(dt) {
   if (G.state === 'garage') { Garage.update(); return; }
   if (G.state === 'shop') { Shop.update(); return; }
   if (G.state === 'carshop') { CarShop.update(); return; }
+  if (G.state === 'clothes') { ClothesShop.update(); return; }
   if (G.state === 'jail') { Jail.update(dt); simWorld(dt); manageSpawns(dt); updateCamera(dt); return; }
 
   if (hit('Escape', 'KeyP')) { G.state = 'pause'; G.pauseMenu = 'main'; G.click = null; if (['uptodate', 'browser', 'error'].includes(Updater.state)) Updater.state = 'idle'; return; }
@@ -684,10 +705,15 @@ function update(dt) {
   Dodo.visit();
   Dodo.tick(dt);
   Admin.tick();
+  Biz.tick(dt);
+  OnlineFun.tick();
+  Tutorial.tick(dt);
   Maxim.tick(dt);
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Garage.near()) { Garage.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Shop.near()) { Shop.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && CarShop.near()) { CarShop.open(); return; }
+  if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && ClothesShop.near()) { ClothesShop.open(); return; }
+  if (hit('Enter', 'NumpadEnter') && !Missions.cur && !G.over && Maxim.p && Maxim.p.state !== 'down' && near(Maxim.p, 70)) { MaximJobs.offer(); return; }
   Weapons.update(dt);
   manageSpawns(dt);
   updateCamera(dt);
@@ -716,7 +742,7 @@ function draw() {
     if (!Missions.cur) for (const gv of GIVERS) { const p = World.places[gv.id]; if (p && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, gv.color, 46, gv.letter); }
     for (const sv of SERVICES) {
       const p = World.places[sv.id];
-      if (p && (sv.id.startsWith('paint') || sv.id === 'scrap' || sv.id === 'home' || sv.id === 'lawyer' || sv.id === 'gunshop' || sv.id === 'heli' || sv.id === 'carshop' || sv.id === 'prison') && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, sv.color, 40, sv.letter);
+      if (p && (sv.id.startsWith('paint') || sv.id === 'scrap' || sv.id === 'home' || sv.id === 'lawyer' || sv.id === 'gunshop' || sv.id === 'heli' || sv.id === 'carshop' || sv.id === 'prison' || sv.id === 'clothes' || sv.id === 'wash' || sv.id === 'club') && isOnScreen(p.x, p.y, 60)) R3D.marker(p.x, p.y, sv.color, 40, sv.letter);
     }
     const tn = Missions.next();
     if (tn) R3D.marker(tn.x, tn.y, '#7fd4ff', 44);
@@ -731,7 +757,7 @@ function draw() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.state === 'splash') { drawSplash(g); return; }
   if (G.state === 'title') { Title.draw(g); if (G.titleFade > 0) { G.titleFade -= 1 / 60; g.fillStyle = `rgba(0,0,0,${clamp(G.titleFade / 0.6, 0, 1)})`; g.fillRect(0, 0, W, H); } return; }
-  if (G.state !== 'carshop') { HUD.draw(g); R3D.drawClock(g); Touch.draw(g); }
+  if (G.state !== 'carshop' && G.state !== 'clothes') { HUD.draw(g); R3D.drawClock(g); Tutorial.draw(g); Touch.draw(g); }
   if (G.over) drawOver(g);
   if (G.state === 'dialog' && G.dialog) HUD.drawDialog(g, G.dialog);
   if (G.state === 'phone') Phone.draw(g);
@@ -739,6 +765,7 @@ function draw() {
   if (G.state === 'garage') Garage.draw(g);
   if (G.state === 'shop') Shop.draw(g);
   if (G.state === 'carshop') CarShop.draw(g);
+  if (G.state === 'clothes') ClothesShop.draw(g);
   if (G.state === 'jail') Jail.draw(g);
   if (G.state === 'map') HUD.drawBigMap(g);
   if (G.state === 'pause') drawPause(g);
@@ -775,7 +802,7 @@ const Updater = {
     }
   },
   label() {
-    const v = this.info ? '2.0.' + this.info.latest : '';
+    const v = this.info ? verName(this.info.latest) : '';
     switch (this.state) {
       case 'checking': return '…  Проверяю обновления';
       case 'available': return `⬇  Скачать версию ${v}`;
@@ -806,12 +833,15 @@ window.onUpdateInfo = info => {
   Updater.info = info;
   if (info.latest > info.current && info.url) {
     Updater.state = 'available';
-    if (!Updater.manual) HUD.say(`Вышло обновление 2.0.${info.latest}! Пауза → «Скачать версию».`, '#ffd54a', 6);
+    if (!Updater.manual) HUD.say(`Вышло обновление ${verName(info.latest)}! Пауза → «Скачать версию».`, '#ffd54a', 6);
   } else Updater.state = Updater.manual ? 'uptodate' : 'idle';
 };
 window.onUpdateProgress = p => { Updater.pct = p; };
 window.onUpdateState = (st, msg) => { if (st === 'error') Updater.fail(msg); else Updater.state = st; };
 setTimeout(() => Updater.check(false), 4000);
+
+// номер сборки → версия: до 16 — 2.0.N, 17 — 2.1, дальше 2.1.N
+function verName(n) { return n >= 17 ? (n === 17 ? '2.1' : '2.1.' + (n - 17)) : '2.0.' + n; }
 
 function appVersion() {
   try { if (window.Android && window.Android.version) return 'Версия ' + window.Android.version(); } catch (e) { /* нет моста */ }
@@ -865,6 +895,7 @@ window.androidBack = () => {
   if (G.state === 'garage') { Garage.close(); return true; }
   if (G.state === 'shop') { Shop.close(); return true; }
   if (G.state === 'carshop') { CarShop.close(); return true; }
+  if (G.state === 'clothes') { ClothesShop.close(); return true; }
   if (G.state === 'jail') return true;
   if (G.state === 'minigame') { HJ.close(false); return true; }
   if (G.state === 'title') { if (Title.menu !== 'main') { Title.go('main'); return true; } return false; }

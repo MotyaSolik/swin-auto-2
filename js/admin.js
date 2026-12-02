@@ -153,6 +153,7 @@ const Admin = {
       { label: '📜 Выбрать миссию сюжета', act: () => { Ph.screen = 'adminStory'; Ph.sel = 0; } },
       { label: '✅ Засчитать текущее задание', sub: Missions.cur ? Missions.cur.def.title : 'Нет задания', act: () => { if (Missions.cur) { Missions.complete(); Ph.close(); } } },
       { label: `🌗 Время: ${(() => { const h = R3D.hours(); return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0'); })()} → +6 ч`, sub: 'Только у тебя', act: () => { R3D.timeShift = (R3D.timeShift + 6) % 24; } },
+      { label: `🌦 Погода: ${Weather.name()} → следующая`, sub: 'Только у тебя', act: () => { Weather.shift++; } },
       { label: '❤ Полное здоровье и броня', act: () => { P.hp = 100; P.armor = 100; if (P.car) P.car.hp = P.car.m.hp; } },
       { label: '🔫 Всё оружие', act: () => { for (const k in WEAPONS) G.weapons.owned[k] = true; HUD.toast('🛡 Всё оружие твоё'); } },
     ];

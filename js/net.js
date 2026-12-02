@@ -125,7 +125,7 @@ const Net = {
     return {
       n: this.name, x: Math.round(o.x), y: Math.round(o.y), a: +(o.a || 0).toFixed(2),
       vx: Math.round(o.vx || 0), vy: Math.round(o.vy || 0),
-      car: c ? c.model : '', cc: c ? c.color : '', h: c && c.alt ? Math.round(c.alt) : 0, st: G.over ? G.over.type : (P.stun > 0 ? 'stun' : ''),
+      car: c ? c.model : '', cc: c ? c.color : '', h: c && c.alt ? Math.round(c.alt) : 0, lk: Look.key(), st: G.over ? G.over.type : (P.stun > 0 ? 'stun' : ''),
       w: Police.stars(), m: Math.floor(P.money), t: firebase.database.ServerValue.TIMESTAMP,
       ...(Admin.me() ? { adm: Account.user.uid } : {}),
       ...(Account.user ? { uid: Account.user.uid } : {}),
@@ -149,7 +149,7 @@ const Net = {
       p = this.players[id] = { id, rx: v.x, ry: v.y, ra: v.a || 0, ghost: null, color: this.colorOf(id), say: null, sayT: 0 };
       if (performance.now() > 1000 && Date.now() - this.joinedAt > 1500) HUD.toast(`🌐 ${v.n} в игре`);
     }
-    Object.assign(p, { adm: v.adm || '', uid: v.uid || '', h: v.h || 0, n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
+    Object.assign(p, { adm: v.adm || '', lk: v.lk || '', uid: v.uid || '', h: v.h || 0, n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
     Ach.set('online', 1);
   },
 
@@ -193,6 +193,8 @@ const Net = {
       return;
     }
     if (e.k === 'sms') { if (e.m) Phone.sms(e.n || 'Игрок', String(e.m).slice(0, 80), { fromId: e.from, color: this.colorOf(e.from || '') }); return; }
+    if (e.k === 'race' || e.k === 'racefin' || e.k === 'cnb' || e.k === 'cnbend') { OnlineFun.onEvent(e); return; }
+    if (e.k === 'punch' || e.k === 'shot' || e.k === 'run') OnlineFun.onHit(e);
     if (G.state === 'title' || G.over) return;
     if (e.k === 'punch' && !P.car) {
       takeHit(clamp(Number(e.dmg) || 9, 0, 50)); P.vx = e.vx || 0; P.vy = e.vy || 0; P.stun = 0.2;
