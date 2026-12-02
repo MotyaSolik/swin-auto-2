@@ -94,9 +94,13 @@ const Radio = {
     a.play().catch(() => {});
   },
 
+  // станция, которую игрок выбрал сам: играет в любой машине, куда он сядет (и после перезапуска)
+  pref: (() => { try { const v = localStorage.getItem('swinauto2.radio'); return v === null ? null : Number(v); } catch (e) { return null; } })(),
+
   set(i, quiet) {
     this.st = i;
     if (P.car) P.car.radio = i;
+    if (!quiet) { this.pref = i; try { localStorage.setItem('swinauto2.radio', String(i)); } catch (e) { /* без хранилища */ } }
     if (i < 0) { if (this.el) this.el.pause(); this.cur = null; if (!quiet) HUD.toast('📻 Радио выключено'); return; }
     this.tune(false);
     if (!quiet) HUD.toast(`📻 ${STATIONS[i].name} — ${this.cur[1]}`);
@@ -107,7 +111,8 @@ const Radio = {
 
   // сел в машину: своя станция у каждой машины (первый раз — случайная)
   enter(c) {
-    if (c.radio === undefined) c.radio = c.m.heli ? -1 : Math.floor(Math.random() * MY_ST);
+    if (this.pref !== null && this.pref < STATIONS.length) c.radio = this.pref;   // любимая станция едет с тобой
+    else if (c.radio === undefined) c.radio = c.m.heli ? -1 : Math.floor(Math.random() * MY_ST);
     this.set(c.radio, true);
     if (c.radio >= 0) HUD.toast(`📻 ${STATIONS[c.radio].name} — ${this.cur[1]}`);
   },
