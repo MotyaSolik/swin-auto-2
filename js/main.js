@@ -389,7 +389,7 @@ const Game = {
   },
 
   busted() {
-    if (G.over) return;
+    if (G.over || (Admin.noCops && Admin.me())) return;
     const fine = Math.min(P.money, Math.round(200 + P.money * 0.08));
     G.over = { type: 'busted', t: 3.5, fine, reason: 'ППС тебя повязала' };
     Dodo.news(pick(['Задержан подозреваемый в золотой шляпе. Обещал больше не хрюкать.', 'ППС: «Взяли! Сопротивлялся, кусался, хрюкал». Отпущен под подписку.']), true);
@@ -400,7 +400,7 @@ const Game = {
   },
 
   wasted(reason) {
-    if (G.over) return;
+    if (G.over || (Admin.god && Admin.me())) return;
     const fine = Math.min(P.money, 150);
     G.over = { type: 'wasted', t: 3.5, fine, reason };
     Dodo.news(pick(['Свинку в золотой шляпе увезли в больницу. Врачи: «Жить будет, хрюкать — тоже».', 'ДТП в Порт-Окороке: пострадала свинка в золотой шляпе. Пятачок пришьют обратно.']), true);
@@ -628,6 +628,7 @@ function update(dt) {
   Ach.tick(dt);
   Dodo.visit();
   Dodo.tick(dt);
+  Admin.tick();
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Garage.near()) { Garage.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Shop.near()) { Shop.open(); return; }
   Weapons.update(dt);

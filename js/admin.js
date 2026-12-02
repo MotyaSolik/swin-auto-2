@@ -1,0 +1,98 @@
+'use strict';
+// ---------- Права админа ----------
+// Админ — владелец ника «admin» (ник за аккаунтом закрепляет база, nicks2/admin = uid владельца).
+// Подделать нельзя: правила базы не дают занять чужой ник и не дают подписать событие чужим uid.
+
+const ADMIN_NICK = 'admin';
+const ADMIN_CARS = ['sports', 'police', 'gang', 'sausage', 'truck', 'van', 'taxi', 'pickup', 'sedan', 'compact'];
+
+const Admin = {
+  uid: null,          // uid админа (знают все — нужно, чтобы проверять его команды в онлайне)
+  god: false, noCops: false,
+
+  // кто админ: читаем, за кем закреплён ник admin
+  async load() {
+    try {
+      if (!AccountFirebase.init()) return;
+      const s = await AccountFirebase.db.ref('nicks2/' + ADMIN_NICK).once('value');
+      this.uid = s.val() || null;
+    } catch (e) { /* без сети — админ неизвестен */ }
+  },
+  me() { return !!(Account.user && Account.user.verified && this.uid && Account.user.uid === this.uid); },
+  isAdminUid(uid) { return !!uid && uid === this.uid; },
+
+  tick() {
+    if (!this.me()) { this.god = this.noCops = false; return; }
+    if (this.god) { P.hp = 100; if (P.car && P.car.state === 'ok') P.car.hp = Math.max(P.car.hp, P.car.m.hp * 0.6); }
+    if (this.noCops && Police.wanted > 0) Police.clearWanted();
+  },
+
+  where() { return playerPos(); },
+  teleport(x, y) {
+    const t = World.nearestTile(x, y, P.car ? [TL.ROAD] : [TL.WALK, TL.ROAD, TL.PARK, TL.SAND]);
+    if (P.car) { P.car.x = t.x; P.car.y = t.y; P.car.vx = P.car.vy = 0; } else { P.x = t.x; P.y = t.y; P.vx = P.vy = 0; }
+    G.cam.x = t.x; G.cam.y = t.y;
+    HUD.toast('🛡 Телепорт');
+  },
+  spawnCar(model) {
+    const o = this.where(), r = World.nearestTile(o.x + 60, o.y, [TL.ROAD]);
+    const c = new Car(model, r.x, r.y, 0);
+    for (const q of G.cars) if (q !== P.car && d2(q.x, q.y, c.x, c.y) < 60 * 60) q.dead = true;
+    G.cars.push(c);
+    if (P.car) { const old = P.car; Game.exitCar(true); old.dead = true; }
+    Game.enterCar(c);
+    HUD.toast('🛡 ' + c.m.name);
+  },
+
+  // ---------- онлайн ----------
+  kick(id) { Net.sendEvent(id, 'kick', {}); HUD.toast('🛡 Игрок выгнан: ' + (Net.players[id] || {}).n); },
+  announce(text) {
+    for (const id in Net.players) Net.sendEvent(id, 'ann', { m: text });
+    this.showAnn(text);
+  },
+  showAnn(text) { HUD.big('🛡 ADMIN', String(text).slice(0, 80), '#ff5050', 4.5); Sfx.jingle(true); },
+
+  // команды от админа: выполняем, только если событие подписано uid админа
+  onEvent(e) {
+    if (!this.isAdminUid(e.auid)) return true;   // подделка — молча игнорируем
+    if (e.k === 'kick') { Net.leave(); HUD.big('ТЕБЯ ВЫГНАЛИ', 'Админ выгнал тебя из комнаты', '#ff5050', 4); return true; }
+    if (e.k === 'ann') { this.showAnn(e.m || ''); return true; }
+    if (e.k === 'tpme') { if (G.state === 'play') this.teleport(Number(e.x) || 0, Number(e.y) || 0); return true; }
+    return true;
+  },
+
+  // ---------- пункты админ-панели в телефоне ----------
+  items(Ph) {
+    const it = [
+      { label: `🛡 Бессмертие: ${this.god ? 'ВКЛ' : 'выкл'}`, sub: 'Здоровье не кончается', act: () => { this.god = !this.god; } },
+      { label: `🚓 Без копов: ${this.noCops ? 'ВКЛ' : 'выкл'}`, sub: 'Розыск всегда 0', act: () => { this.noCops = !this.noCops; Police.clearWanted(); } },
+      { label: '💰 +$10 000', act: () => { P.money += 10000; Sfx.cash(); } },
+      { label: '💰 +$100 000', act: () => { P.money += 100000; Sfx.cash(); } },
+      { label: '⭐ Дать 5 звёзд', sub: 'Проверить погоню', act: () => { this.noCops = false; Police.crime(0, 5); } },
+      { label: '🧹 Снять розыск', act: () => Police.clearWanted() },
+      { label: '🚗 Машина рядом', sub: 'Любая модель', act: () => { Ph.screen = 'adminCars'; Ph.sel = 0; } },
+      { label: '🧭 Телепорт к метке GPS', sub: Ph.waypoint ? Ph.waypoint.name : 'Сначала поставь метку в GPS', act: () => { if (Ph.waypoint) { this.teleport(Ph.waypoint.x, Ph.waypoint.y); Ph.close(); } } },
+      { label: '📜 Выбрать миссию сюжета', act: () => { Ph.screen = 'adminStory'; Ph.sel = 0; } },
+      { label: '✅ Засчитать текущее задание', sub: Missions.cur ? Missions.cur.def.title : 'Нет задания', act: () => { if (Missions.cur) { Missions.complete(); Ph.close(); } } },
+      { label: '❤ Полное здоровье и броня', act: () => { P.hp = 100; P.armor = 100; if (P.car) P.car.hp = P.car.m.hp; } },
+      { label: '🔫 Всё оружие', act: () => { for (const k in WEAPONS) G.weapons.owned[k] = true; HUD.toast('🛡 Всё оружие твоё'); } },
+    ];
+    if (Net.room) {
+      it.push({ label: '📢 Объявление всей комнате', act: () => TextInput.ask({ title: 'Объявление от админа', max: 80, done: t => this.announce(t) }) });
+      for (const id in Net.players) {
+        const p = Net.players[id];
+        it.push({ label: '👢 Выгнать: ' + p.n, face: p.color, act: () => this.kick(id) });
+        it.push({ label: '🧲 Притянуть к себе: ' + p.n, face: p.color, act: () => { const o = this.where(); Net.sendEvent(id, 'tpme', { x: Math.round(o.x), y: Math.round(o.y) }); HUD.toast('🛡 ' + p.n + ' летит к тебе'); } });
+        it.push({ label: '🚀 Телепорт к: ' + p.n, face: p.color, act: () => { this.teleport(p.rx, p.ry); Ph.close(); } });
+      }
+    }
+    return it;
+  },
+  carItems(Ph) { return ADMIN_CARS.map(m => ({ label: MODELS[m].name, act: () => { this.spawnCar(m); Ph.close(); } })); },
+  storyItems(Ph) {
+    return STORY.map((s, i) => ({ label: `${i + 1}. ${s.title}`, sub: i === Missions.storyIdx ? 'текущая' : '', act: () => {
+      if (Missions.cur) Missions.fail('Админ сменил миссию');
+      Missions.storyIdx = i; Save.save(); HUD.toast(`🛡 Следующая миссия: ${s.title}`); Ph.close();
+    } }));
+  },
+};

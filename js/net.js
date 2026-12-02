@@ -120,6 +120,7 @@ const Net = {
       vx: Math.round(o.vx || 0), vy: Math.round(o.vy || 0),
       car: c ? c.model : '', cc: c ? c.color : '', st: G.over ? G.over.type : (P.stun > 0 ? 'stun' : ''),
       w: Police.stars(), m: Math.floor(P.money), t: firebase.database.ServerValue.TIMESTAMP,
+      ...(Admin.me() ? { adm: Account.user.uid } : {}),
     };
   },
 
@@ -140,7 +141,7 @@ const Net = {
       p = this.players[id] = { id, rx: v.x, ry: v.y, ra: v.a || 0, ghost: null, color: this.colorOf(id), say: null, sayT: 0 };
       if (performance.now() > 1000 && Date.now() - this.joinedAt > 1500) HUD.toast(`🌐 ${v.n} в игре`);
     }
-    Object.assign(p, { n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
+    Object.assign(p, { adm: v.adm || '', n: v.n, x: v.x, y: v.y, a: v.a || 0, vx: v.vx || 0, vy: v.vy || 0, car: v.car || '', cc: v.cc, st: v.st || '', w: v.w || 0, m: v.m || 0, recv: performance.now() });
     Ach.set('online', 1);
   },
 
@@ -162,11 +163,14 @@ const Net = {
 
   sendEvent(to, k, data) {
     if (!this.room) return;
-    this.db.ref(NET_ROOT + '/' + this.room + '/events').push(Object.assign({ to, from: this.id, n: this.name, k, t: firebase.database.ServerValue.TIMESTAMP }, data || {}));
+    const ev = Object.assign({ to, from: this.id, n: this.name, k, t: firebase.database.ServerValue.TIMESTAMP }, data || {});
+    if (Account.user) ev.auid = Account.user.uid;   // подпись: правила базы проверяют, что это правда наш uid
+    this.db.ref(NET_ROOT + '/' + this.room + '/events').push(ev);
   },
 
   onEvent(e) {
     if (!e) return;
+    if (e.k === 'kick' || e.k === 'ann' || e.k === 'tpme') { Admin.onEvent(e); return; }
     if (e.k === 'money') {
       const v = Math.floor(clamp(Number(e.v) || 0, 0, 1e6));
       if (v > 0) { P.money += v; Sfx.cash(); Phone.sms(e.n || 'Игрок', `Перевёл тебе ${fmtMoney(v)} 💸`, { fromId: e.from, color: this.colorOf(e.from || '') }); Save.save(); }

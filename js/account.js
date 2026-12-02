@@ -81,13 +81,16 @@ const Account = {
 
   start() {
     try { this.backend.onChange(u => this.set(u)); } catch (e) { console.error(e); }
+    Admin.load();
   },
   async set(u) {
     if (!u) { this.user = null; return; }
     let nick = 'Свин';
     try { nick = await this.backend.nickOf(u); } catch (e) { /* без сети */ }
     this.user = { uid: u.uid, nick, email: u.email, verified: !!u.emailVerified };
+    await Admin.load();
     this.applyNick();
+    if (Admin.me()) HUD.toast('🛡 Вход как админ');
   },
   // подтверждённый аккаунт даёт свой ник в онлайне
   applyNick() {
@@ -99,6 +102,7 @@ const Account = {
   },
   status() {
     if (!this.user) return 'Гость · войди или зарегистрируйся';
+    if (Admin.me()) return '🛡 ' + this.user.nick + ' · АДМИН';
     return this.user.nick + (this.user.verified ? ' · почта подтверждена ✓' : ' · подтверди почту');
   },
   say(t, ok) { this.msg = t; this.msgOk = !!ok; },

@@ -1057,7 +1057,8 @@ diffuseColor.rgb = mix(vColor * wt.g, uGlass * (0.7 + 0.6 * wt.b), wt.r);`)
       const q = this.project(np.rx, np.ry, np.ghost ? 34 : 46);
       if (q.behind) continue;
       g.font = `bold 14px ${FONT}`; g.textAlign = 'center';
-      outlined(g, (Net.richest() === id ? '👑 ' : '') + np.n + (np.w >= 6 ? ' ' + '🌈'.repeat(np.w - 5) : np.w ? ' ' + '★'.repeat(np.w) : ''), q.x, q.y, np.color, '#000', 4);
+      const adm = Admin.isAdminUid(np.adm);
+      outlined(g, (adm ? '🛡 ' : '') + (Net.richest() === id ? '👑 ' : '') + np.n + (np.w >= 6 ? ' ' + '🌈'.repeat(np.w - 5) : np.w ? ' ' + '★'.repeat(np.w) : ''), q.x, q.y, adm ? '#ff5050' : np.color, '#000', 4);
       if (np.say && np.sayT > 0) {
         g.font = `bold 13px ${FONT}`;
         const w = g.measureText(np.say).width + 14;

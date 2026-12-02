@@ -8,8 +8,12 @@ const PHONE_APPS = [
   { id: 'ach', name: 'Достижения', icon: '🏆', color: '#e0a82e' },
   { id: 'dodo', name: 'Dodo', icon: '🦤', color: '#ff7a1a' },
   { id: 'online', name: 'Онлайн', icon: '🌐', color: '#2fa4ff' },
+  { id: 'admin', name: 'Админ', icon: '🛡', color: '#d83030' },
   { id: 'settings', name: 'Настройки', icon: '⚙️', color: '#8a8296' },
 ];
+
+// приложения телефона: «Админ» видит только админ
+const phoneApps = () => PHONE_APPS.filter(a => a.id !== 'admin' || Admin.me());
 
 const busyReply = 'Ты уже занят делом. Сначала закончи задание (или брось его: Backspace).';
 
@@ -100,7 +104,10 @@ const Phone = {
   // элементы текущего экрана: { label, sub, icon, color, act }
   items() {
     switch (this.screen) {
-      case 'home': return PHONE_APPS.map(a => ({ label: a.name, icon: a.icon, color: a.color, badge: a.id === 'sms' ? this.unread : a.id === 'dodo' ? Dodo.unread() : 0, act: () => this.app(a.id) }));
+      case 'home': return phoneApps().map(a => ({ label: a.name, icon: a.icon, color: a.color, badge: a.id === 'sms' ? this.unread : a.id === 'dodo' ? Dodo.unread() : 0, act: () => this.app(a.id) }));
+      case 'admin': return Admin.me() ? Admin.items(this) : [];
+      case 'adminCars': return Admin.carItems(this);
+      case 'adminStory': return Admin.storyItems(this);
       case 'contacts': return PHONE_CONTACTS.map(c => ({ label: c.name, sub: c.sub, face: c.face, act: () => this.dial(c) }));
       case 'gps': {
         const it = this.places().map(pl => ({ label: pl.name, sub: Math.round(dist(playerPos().x, playerPos().y, pl.p.x, pl.p.y) / 8) + ' м', act: () => {
@@ -274,6 +281,7 @@ const Phone = {
     else if (this.screen === 'smsread' || this.screen === 'smsTo' || this.screen === 'sms102') { this.screen = 'sms'; this.sel = 0; }
     else if (this.screen === 'player') { this.screen = 'room'; this.sel = 0; }
     else if (this.screen === 'dodoAdd' || this.screen === 'dodoChat') { this.screen = 'dodo'; this.sel = 0; }
+    else if (this.screen === 'adminCars' || this.screen === 'adminStory') { this.screen = 'admin'; this.sel = 0; }
     else if (this.screen === 'dodoQuick') { this.screen = 'dodoChat'; this.sel = 0; }
     else if (this.screen === 'phrases') { this.screen = 'chat'; this.sel = 0; }
     else if (this.screen === 'chat') { this.screen = 'room'; this.sel = 0; }
@@ -344,12 +352,12 @@ const Phone = {
     const L = { x, y, w, h, scrX, scrY, scrW, scrH, sbH, dockW, sx, sy, sw, sh, rects: [], dock: [] };
     const top = sy + sh * 0.13;
     if (home) {
-      const gx = scrX + scrW * 0.43, gw = scrW * 0.55, cols = 4, rows = Math.ceil(PHONE_APPS.length / cols);
+      const gx = scrX + scrW * 0.43, gw = scrW * 0.55, cols = 4, rows = Math.ceil(phoneApps().length / cols);
       const cw = gw / cols, ch = Math.min(cw * 1.05, (scrH - sbH - 20) / rows), gy = sy + (sh - ch * rows) / 2;
-      PHONE_APPS.forEach((a, i) => L.rects.push({ i, x: gx + (i % cols) * cw, y: gy + Math.floor(i / cols) * ch, w: cw, h: ch }));
+      phoneApps().forEach((a, i) => L.rects.push({ i, x: gx + (i % cols) * cw, y: gy + Math.floor(i / cols) * ch, w: cw, h: ch }));
     } else {
       // боковая панель: домой + все приложения
-      const ids = ['home', ...PHONE_APPS.map(a => a.id)], dh = (scrH - sbH - 8) / ids.length;
+      const ids = ['home', ...phoneApps().map(a => a.id)], dh = (scrH - sbH - 8) / ids.length;
       ids.forEach((id, i) => L.dock.push({ id, x: scrX + 4, y: scrY + sbH + 4 + i * dh, w: dockW - 8, h: dh }));
       if (this.screen === 'keypad') {
         const kx = sx + sw * 0.5, kw = sw * 0.48, kt = sy + sh * 0.14, cw = kw / 3, ch = (sy + sh - kt) / 4;
@@ -468,7 +476,7 @@ const Phone = {
       g.fillText(a ? a.icon : '⌂', cx, cy + 1); g.textBaseline = 'alphabetic';
     }
     // заголовок
-    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
+    const title = { contacts: 'Контакты', sms: 'Сообщения', gps: 'Навигатор', bank: 'Хрю-Банк', call: 'Вызов', keypad: 'Набор', smsread: 'SMS', smsTo: 'Кому написать', sms102: '🚓 ППС · 102', dodo: '🦤 Dodo', dodoAdd: 'Новый чат', dodoQuick: 'Быстрые фразы', online: '🌐 Онлайн', admin: '🛡 Админ', adminCars: '🛡 Машина', adminStory: '🛡 Миссии', lobby: 'Комнаты', room: 'Комната', chat: 'Чат', player: 'Игрок', phrases: 'Фразы' }[this.screen] || (this.screen === 'ach' ? `🏆 Достижения ${Ach.count()}/${ACH.length}` : this.screen === 'dodoChat' ? ((Dodo.data().chats[this.chatId] || {}).name || 'Dodo') : '');
     const titleFix = this.screen === 'keypad' ? (this.keypadFor === 'dodo' ? 'ID в Dodo' : 'Код комнаты') : null;
     g.textAlign = 'left'; g.font = `${fs * 1.2}px ${FONT}`; g.fillStyle = '#ffffff';
     g.fillText(titleFix || title, sx + 40, sy + sh * 0.09);

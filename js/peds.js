@@ -249,6 +249,7 @@ function drawHpBar(g, p) {
 
 // урон игроку: бронежилет забирает на себя 75% каждого удара, пока не кончится
 function takeHit(dmg) {
+  if (Admin.god && Admin.me()) return;   // бессмертие админа
   if (P.armor > 0) { const a = Math.min(P.armor, dmg * 0.75); P.armor -= a; dmg -= a; if (P.armor <= 0.5) { P.armor = 0; HUD.say('Бронежилет развалился!', '#7fb2ff', 2); } }
   P.hp -= dmg; P.hurtT = 0;
 }

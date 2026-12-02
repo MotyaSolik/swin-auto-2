@@ -6,7 +6,7 @@
         "players": {
           "$pid": {
             ".write": "$room.matches(/^[0-9]{4}$/) && $pid.matches(/^[a-z0-9]{6,20}$/)",
-            ".validate": "!newData.exists() || (newData.hasChildren(['n', 'x', 'y', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('x').isNumber() && newData.child('y').isNumber())"
+            ".validate": "!newData.exists() || (newData.hasChildren(['n', 'x', 'y', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('x').isNumber() && newData.child('y').isNumber() && (!newData.child('adm').exists() || newData.child('adm').val() === auth.uid))"
           }
         },
         "chat": {
@@ -21,7 +21,7 @@
           ],
           "$ev": {
             ".write": "$room.matches(/^[0-9]{4}$/)",
-            ".validate": "!newData.exists() || (newData.hasChildren(['to', 'k', 't']) && newData.child('k').isString())"
+            ".validate": "!newData.exists() || (newData.hasChildren(['to', 'k', 't']) && newData.child('k').isString() && (!newData.child('auid').exists() || newData.child('auid').val() === auth.uid))"
           }
         }
       }
