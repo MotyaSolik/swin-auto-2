@@ -288,7 +288,29 @@ function explode(c, noSplash) {
 }
 
 // Пост-обработка: горение, дым, следы шин
+// трюки на мотоцикле: «вилли» (на заднем колесе) и «стоппи» (на переднем, с тормозом)
+function bikeTrick(c, dt) {
+  const vf = c.fwd(), hold = c === P.car && c.ctl.trick && c.state === 'ok';
+  let want = 0;
+  if (hold) want = c.ctl.th < 0 && vf > 90 ? -0.3 : vf > 50 ? 0.55 + Math.sin(G.time * 7) * 0.04 : 0;
+  if (c.trickT > 7) want = 0;                                    // дольше 7 секунд не удержать
+  c.pitch = (c.pitch || 0) + (want - (c.pitch || 0)) * Math.min(1, dt * (want ? 4 : 7));
+  const on = Math.abs(c.pitch) > 0.2;
+  if (on) { c.trickT = (c.trickT || 0) + dt; c.trickKind = c.pitch > 0 ? 'ВИЛЛИ' : 'СТОППИ'; }
+  else if (c.trickT) {
+    const t = c.trickT; c.trickT = 0;
+    if (t > 0.8 && c === P.car) {
+      const pay = Math.round(t * (c.trickKind === 'СТОППИ' ? 45 : 30));
+      P.money += pay; Sfx.cash();
+      FX.text(c.x, c.y - 20, `${c.trickKind} ${t.toFixed(1)} с  +${fmtMoney(pay)}`, '#ffd54a');
+      const key = c.trickKind === 'СТОППИ' ? 'stoppie' : 'wheelie';
+      if (t > (G.stats[key] || 0)) { G.stats[key] = +t.toFixed(1); HUD.toast(`🏍 Рекорд ${c.trickKind.toLowerCase()}: ${t.toFixed(1)} с`); }
+    }
+  }
+}
+
 function postCar(c, dt) {
+  if (c.m.bike) bikeTrick(c, dt);
   if (c.state === 'burning') {
     c.burn -= dt;
     if (Math.random() < 0.8) FX.fire(c.x + rand(-10, 10), c.y + rand(-8, 8));

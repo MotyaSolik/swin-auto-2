@@ -879,7 +879,16 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       o.roll = lerp(o.roll || 0, roll, 0.2);
       m.position.set(c.x, (wreck ? -0.8 : 0) + (c.alt || 0), c.y);
       m.rotation.y = -c.a; m.rotation.x = o.roll; m.rotation.z = 0;
-      if (c.m.bike) { o.lean = lerp(o.lean || 0, -(c.ctl.st || 0) * clamp(sp / 260, 0, 1) * 0.5, 0.15); m.rotation.x = o.lean; }
+      if (c.m.bike) {
+        o.lean = lerp(o.lean || 0, -(c.ctl.st || 0) * clamp(sp / 260, 0, 1) * 0.5, 0.15); m.rotation.x = o.lean;
+        const th = c.pitch || 0;
+        if (Math.abs(th) > 0.01) {   // поднимаем вокруг заднего (вилли) или переднего (стоппи) колеса
+          const ax = c.m.l / 2 - 4.6, s = th > 0 ? -1 : 1, ca = Math.cos(c.a), sa = Math.sin(c.a);
+          const dx = s * ax * (1 - Math.cos(th)), dy = ax * Math.abs(Math.sin(th));
+          m.position.x += ca * dx; m.position.z += sa * dx; m.position.y += dy;
+          m.rotation.z = th;
+        }
+      }
       if (c.m.boat) { m.position.y = -4 + Math.sin(G.time * 2.2 + c.x * 0.01) * 0.9; m.rotation.z = clamp(c.fwd() / 2500, -0.05, 0.12) + Math.sin(G.time * 1.7 + c.y * 0.01) * 0.03; m.rotation.x = Math.sin(G.time * 1.3) * 0.03; }
       if (o.rotor) {   // винты крутятся, вертолёт клюёт носом на скорости
         const spin = (c.rotor || 0) * 32 * dtGlobal();
@@ -1499,6 +1508,10 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
   // 2D-слой: подписи меток, частицы, пузыри реплик, полоски здоровья
   drawOverlay(g) {
     if (!this.ok) return;
+    if (P.car && P.car.m.bike && P.car.trickT > 0.3 && G.state === 'play') {
+      g.setTransform(DPR, 0, 0, DPR, 0, 0); g.font = `bold 26px ${FONT}`; g.textAlign = 'center';
+      outlined(g, `🏍 ${P.car.trickKind} ${P.car.trickT.toFixed(1)} с`, W / 2, H * 0.3, '#ffd54a', '#000', 6);
+    }
     const ok = G.state !== 'title' && G.state !== 'splash';
     for (const ov of this.overlays) {
       if (ov.k === 'turn' && this.groundXform(g, ov.x, ov.y, 2)) Render.turnArrow(g, ov.x, ov.y, ov.ang);

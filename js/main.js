@@ -50,8 +50,8 @@ const Touch = {
       const gas = { id: 'ArrowUp', pedal: true, rect: true, x: W - pad - gw, y: H - pad - gh, w: gw, h: gh, label: 'ГАЗ', col: '#4fd36a' };
       const brake = { id: 'ArrowDown', pedal: true, rect: true, x: gas.x - pad * 0.8 - bw, y: H - pad - bh, w: bw, h: bh, label: 'ТОРМОЗ', col: '#ff5a5a' };
       L.buttons.push(gas, brake,
-        P.car.m.heli
-          ? { id: 'Space', x: brake.x + bw / 2, y: brake.y - pad * 0.6 - cr, r: cr, label: 'ВВЕРХ' }
+        P.car.m.heli || P.car.m.bike
+          ? { id: 'Space', x: brake.x + bw / 2, y: brake.y - pad * 0.6 - cr, r: cr, label: P.car.m.bike ? 'ТРЮК' : 'ВВЕРХ' }
           : { id: 'Space', x: brake.x + bw / 2, y: brake.y - pad * 0.6 - cr, r: cr, label: 'РУЧНИК' },
         { id: 'KeyE', x: gas.x + gw / 2, y: gas.y - pad * 0.6 - cr, r: cr, label: 'ВЫЙТИ' },
         { id: 'KeyH', x: brake.x - pad * 1.2 - cr * 0.8, y: H - pad - cr * 0.8, r: cr * 0.8, label: 'БИП' });
@@ -498,6 +498,7 @@ function playerInput(dt) {
     const c = P.car;
     if (Touch.wheel !== null || Math.abs(Touch.wAng) > 0.02) ix = Touch.steer();
     c.ctl.th = -iy; c.ctl.st = ix; c.ctl.hb = down('Space');
+    if (c.m.bike) { c.ctl.trick = down('Space', 'KeyX'); c.ctl.hb = false; if (Math.abs(c.pitch || 0) > 0.2) c.ctl.st *= 0.45; }   // трюк вместо ручника
     if (c.m.heli) { c.ctl.lift = (down('Space', 'KeyR') ? 1 : 0) - (down('KeyC', 'ControlLeft') ? 1 : 0); c.ctl.hb = false; }
     if (hit('KeyH')) { Sfx.horn(); c.honk = 0.5; for (const p of G.peds) if (p.state === 'walk' && d2(p.x, p.y, c.x, c.y) < 150 * 150) { p.state = 'flee'; p.flee = 1.5; p.fx = p.x - c.x; p.fy = p.y - c.y; } }
     return;
