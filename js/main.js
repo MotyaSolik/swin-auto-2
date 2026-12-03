@@ -387,6 +387,7 @@ const Game = {
     P.car = c; P.stun = 0;
     Sfx.door();
     HUD.toast(`🚗 ${c.m.name}`); Radio.enter(c);
+    if (c.m.heli && Police.stars() >= 1 && !c.mine) Police.crime(0, Math.min(5, Police.stars() + 2), 'Угон вертолёта!');   // угон вертолёта в розыске: +2 звезды
   },
 
   exitCar(quiet) {
@@ -842,14 +843,14 @@ window.onUpdateState = (st, msg) => { if (st === 'error') Updater.fail(msg); els
 setTimeout(() => Updater.check(false), 4000);
 
 // номер сборки → версия: до 16 — 2.0.N, 17 — 2.1, дальше 2.1.N
-function verName(n) { return n >= 17 ? (n === 17 ? '2.1' : '2.1.' + (n - 17)) : '2.0.' + n; }
+function verName(n) { return n >= 20 ? (n === 20 ? '2.2' : '2.2.' + (n - 20)) : n >= 17 ? (n === 17 ? '2.1' : '2.1.' + (n - 17)) : '2.0.' + n; }
 
 function appVersion() {
   try { if (window.Android && window.Android.version) return 'Версия ' + window.Android.version(); } catch (e) { /* нет моста */ }
   return 'Веб-версия';
 }
 // бета-версия: показываем в паузе и в «Об игре»
-const BETA = true;
+const BETA = false;   // 2.2 — релиз
 
 function drawOver(g) {
   const o = G.over, k = clamp((3.5 - o.t) * 2, 0, 1);

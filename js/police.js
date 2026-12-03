@@ -1,6 +1,7 @@
 'use strict';
 // ---------- ППС: Патрульно-Поросячья Служба ----------
-const COPS_BY_STAR = [0, 1, 2, 3, 5, 7, 10, 12, 14];
+// машин в погоне меньше, чем в 2.1 (их было слишком много и они горели кучей), зато с 4 звёзд едет Хрюцназ
+const COPS_BY_STAR = [0, 1, 2, 3, 3, 4, 5, 5, 6];
 // Радужные звёзды: после 5 звёзд розыск копится дальше. ≈10 звёзд — 1-я радужная (6), ≈20 — 2-я (7), ≈30 — 3-я (8).
 const THREATS = [
   { at: 10, level: 'регионального', title: 'РЕГИОНАЛЬНОГО', ach: 'threat' },
@@ -123,20 +124,30 @@ const Police = {
   },
 
   // вертолёт ППС: с 4 звёзд висит над игроком и светит прожектором — от него не спрятаться за домом
+  // вертолёты ППС: с 3 звёзд один, с 5 — два. Висят над игроком (и над его вертолётом), светят прожектором
+  helis: [],
   updateHeli(dt, s, o) {
-    const h = this.heli;
-    if (s >= 4 && !G.over) {
-      if (!h) { const a = rand(0, TAU); this.heli = { x: o.x + Math.cos(a) * 1500, y: o.y + Math.sin(a) * 1500, a: 0, alt: 260, leave: false }; HUD.say('🚁 В воздухе вертолёт ППС!', '#7fb2ff', 3); return; }
-      h.leave = false;
-      const tx = o.x + Math.cos(G.time * 0.4) * 140, ty = o.y + Math.sin(G.time * 0.4) * 140, dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy);
-      const sp = Math.min(d * 1.2, 520);
-      if (d > 1) { h.x += dx / d * sp * dt; h.y += dy / d * sp * dt; h.a += angDiff(h.a, Math.atan2(dy, dx)) * Math.min(1, dt * 2); }
-      h.alt += ((o.alt || 0) + 230 - h.alt) * Math.min(1, dt);
-    } else if (h) {
-      h.leave = true; h.x += Math.cos(h.a) * 400 * dt; h.y += Math.sin(h.a) * 400 * dt; h.alt += 60 * dt;
-      if (h.alt > 600 || !isOnScreen(h.x, h.y, 800)) this.heli = null;
+    const want = G.over ? 0 : s >= 5 ? 2 : s >= 3 ? 1 : 0;
+    while (this.helis.filter(h => !h.leave).length < want) {
+      const a = rand(0, TAU);
+      this.helis.push({ x: o.x + Math.cos(a) * 1500, y: o.y + Math.sin(a) * 1500, a: 0, alt: 260, leave: false, ph: this.helis.length * 2.1 });
+      HUD.say('🚁 В воздухе вертолёт ППС!', '#7fb2ff', 3);
     }
+    let alive = 0;
+    for (const h of this.helis) {
+      if (!h.leave && alive >= want) h.leave = true;
+      if (!h.leave) {
+        alive++;
+        const r = 140 + h.ph * 40, tx = o.x + Math.cos(G.time * 0.4 + h.ph) * r, ty = o.y + Math.sin(G.time * 0.4 + h.ph) * r, dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy);
+        const sp = Math.min(d * 1.2, 560);
+        if (d > 1) { h.x += dx / d * sp * dt; h.y += dy / d * sp * dt; h.a += angDiff(h.a, Math.atan2(dy, dx)) * Math.min(1, dt * 2); }
+        h.alt += ((o.alt || 0) + 200 + h.ph * 30 - h.alt) * Math.min(1, dt);
+      } else { h.x += Math.cos(h.a) * 400 * dt; h.y += Math.sin(h.a) * 400 * dt; h.alt += 60 * dt; }
+    }
+    this.helis = this.helis.filter(h => !(h.leave && (h.alt > 650 || !isOnScreen(h.x, h.y, 900))));
+    this.heli = this.helis[0] || null;
   },
+  heliSees(o) { return this.helis.some(h => !h.leave && d2(h.x, h.y, o.x, o.y) < 460 * 460); },
 
   update(dt) {
     const s = this.stars(), o = playerPos();
@@ -161,7 +172,8 @@ const Police = {
     if (this.spawnT <= 0) {
       this.spawnT = s >= 4 ? 0.8 : 1.6;
       if (chasers.length + foot < COPS_BY_STAR[s]) {
-        const c = spawnLaneCar('police', o.x, o.y, 750, 1150, { driver: 'police' });
+        const swat = s >= 4 && Math.random() < (s >= 6 ? 0.75 : 0.5);
+        const c = spawnLaneCar(swat ? 'swat' : 'police', o.x, o.y, 750, 1150, { driver: 'police', color: swat ? '#1a1a1e' : undefined });
         if (c) { c.ai.mode = 'chase'; c.siren = true; }
       }
     }
@@ -181,7 +193,7 @@ const Police = {
     if (this.seenT <= 0) {
       this.seenT = 0.3;
       this.seen = chasers.some(c => d2(c.x, c.y, o.x, o.y) < 560 * 560 && World.los(c.x, c.y, o.x, o.y))
-        || !!(this.heli && !this.heli.leave && d2(this.heli.x, this.heli.y, o.x, o.y) < 420 * 420);
+        || this.heliSees(o);
     }
     if (this.blind > 0) { this.blind -= dt; this.seen = false; }   // хакер ослепил камеры
     if (this.seen) this.calm = 0;
@@ -248,9 +260,10 @@ function copExit(c) {
     const p = new Ped(x, y);
     p.cop = c; p.shirt = '#1d3d8f'; p.hat = '#14285e'; p.skin = '#f4b6c2';
     p.hp = p.maxHp = 130; p.speed = 120; p.shootT = rand(0.6, 1.2); p.a = c.a;
+    if (c.model === 'swat') { p.swat = true; p.shirt = '#22262a'; p.hat = '#111'; p.hp = p.maxHp = 240; p.speed = 135; p.shootT = rand(0.4, 0.8); }   // Хрюцназ: бронежилет и ствол
     G.peds.push(p);
     c.driver = null; c.copCar = true; c.copOut = p; c.ctl.th = 0;
-    if (Math.random() < 0.7) p.sayIt(pick(['Стоять, ППС!', 'Руки за пятачок!', 'Ни с места, хрюндель!', 'Ты задержан!']));
+    if (Math.random() < 0.7) p.sayIt(p.swat ? pick(['Хрюцназ! Лежать!', 'Работает спецназ!', 'Мордой в асфальт!', 'Окружай его!']) : pick(['Стоять, ППС!', 'Руки за пятачок!', 'Ни с места, хрюндель!', 'Ты задержан!']));
     Sfx.door();
     return p;
   }
@@ -284,11 +297,11 @@ function updateCop(p, dt) {
     if (!los) { const f = Police.flowTarget(p.x, p.y); if (f) { tx = f.x; ty = f.y; } }
     // стреляет из рогатки с 2 звёзд (на одной — просто бежит вязать)
     p.shootT -= dt;
-    if (stars >= 2 && los && d < 360 && d > 28 && p.shootT <= 0) {
-      p.shootT = rand(1.4, 2.0) / Math.min(1.3, 1 + (stars - 2) * 0.05);
+    if ((stars >= 2 || p.swat) && los && d < (p.swat ? 420 : 360) && d > 28 && p.shootT <= 0) {
+      p.shootT = (p.swat ? rand(0.7, 1.1) : rand(1.4, 2.0)) / Math.min(1.3, 1 + (stars - 2) * 0.05);
       const a = Math.atan2(o.y - p.y, o.x - p.x) + rand(-0.14, 0.14);   // мажут, особенно издалека
       Weapons.shots.push({ x: p.x + Math.cos(a) * 12, y: p.y + Math.sin(a) * 12, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640,
-        life: 420 / 640, id: 'sling', dmg: 5, enemy: true, ox: p.x, oy: p.y });
+        life: 420 / 640, id: 'sling', dmg: p.swat ? 9 : 5, enemy: true, ox: p.x, oy: p.y });
       p.punchT = 0.15;
       if (isOnScreen(p.x, p.y, 0)) Sfx.tone(650, 0.06, 'triangle', 0.04, 200);
     }

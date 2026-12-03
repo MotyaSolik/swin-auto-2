@@ -244,13 +244,14 @@ const Title = {
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
     // логотип
     const lw = logo(g, L.pad + 4, L.logoY, L.logoS, 'left');
-    // значок «БЕТА»
+    if (BETA) {   // значок «БЕТА»
     g.save(); g.translate(L.pad + 4 + lw + L.logoS * 0.25, L.logoY - L.logoS * 0.45); g.rotate(0.18);
     const bs = Math.max(11, L.logoS * 0.26), bw = bs * 3.4, bh = bs * 1.45;
     g.fillStyle = '#ff3b5c'; rrect(g, -bw / 2, -bh / 2, bw, bh, bh * 0.3); g.fill();
     g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
     g.fillStyle = '#fff'; g.font = `${bs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('БЕТА', 0, 1);
     g.restore(); g.textBaseline = 'alphabetic';
+    }
     g.textAlign = 'left'; g.font = `${Math.max(12, L.logoS * 0.24)}px ${FONT}`;
     const sub = { main: 'Порт-Окорок. Колбасный Король. Теперь в 3D.', load: 'ЗАГРУЗИТЬ ИГРУ', confirm: 'НАЧАТЬ ЗАНОВО?', settings: 'НАСТРОЙКИ', ach: 'ДОСТИЖЕНИЯ', about: 'ОБ ИГРЕ', account: 'АККАУНТ' }[this.menu];
     outlined(g, sub, L.pad + 6, L.logoY + L.logoS * 0.95, this.menu === 'main' ? '#ffe7a3' : '#ff8fc0', '#000', 5);

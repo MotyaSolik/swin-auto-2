@@ -147,13 +147,18 @@ const CarModel = {
       B(-L / 2, L / 2, 3, 5.5, Wd - 2, '#3a3a3e', 1);                         // рама
       B(L / 2, L / 2 + 0.8, 7, 10, Wd - 6, chrome, 1);
       B(L / 2 - 0.4, L / 2 + 0.6, 7, 10, 3, hl, 1, Wd / 2 - 3); B(L / 2 - 0.4, L / 2 + 0.6, 7, 10, 3, hl, 1, -Wd / 2 + 3);
-    } else if (model === 'van' || model === 'sausage') {
+    } else if (model === 'van' || model === 'sausage' || model === 'swat') {
       B(-L / 2, L / 2, 3.5, 21, Wd, paint, 0);
       B(L / 2 - 9, L / 2 + 0.3, 13, 19.5, Wd - 2.5, glass, 1);                 // лобовое
       B(-L / 2 + 8, L / 2 - 10, 13.5, 18.5, Wd + 0.3, glass2, 1);              // боковые окна
       B(-L / 2 - 0.3, -L / 2 + 8, 6, 9, Wd - 4, '#2a2a2e', 1);                 // бампер
       B(L / 2 - 0.4, L / 2 + 0.6, 8, 11, 4, hl, 1, Wd / 2 - 3.5); B(L / 2 - 0.4, L / 2 + 0.6, 8, 11, 4, hl, 1, -Wd / 2 + 3.5);
       B(-L / 2 - 0.6, -L / 2 + 0.4, 9, 13, 3, tl, 1, Wd / 2 - 2.5); B(-L / 2 - 0.6, -L / 2 + 0.4, 9, 13, 3, tl, 1, -Wd / 2 + 2.5);
+      if (model === 'swat') {   // Хрюцназ: броня, решётка, белая надпись-полоса
+        B(-L / 2 - 0.2, L / 2 - 9, 12, 16, Wd + 0.4, '#e8e8e8', 1);
+        B(L / 2 - 0.4, L / 2 + 1.6, 3, 9, Wd - 2, '#333', 1);
+        for (let k = 0; k < 4; k++) B(L / 2 + 1.4, L / 2 + 2, 4 + k * 1.4, 4.6 + k * 1.4, Wd - 4, '#555', 1);
+      }
       if (model === 'sausage') {   // огромная сосиска на крыше
         parts.push({ geo: GEO.cyl, m: M4(-2, 29, 0, 0, 0, Math.PI / 2, 7, L * 0.66, 7), color: '#c8553a', group: 1 });
         parts.push({ geo: GEO.sph, m: M4(-2 - L * 0.33, 29, 0, 0, 0, 0, 7, 7, 7), color: '#c8553a', group: 1 });
@@ -283,6 +288,12 @@ const PigModel = {
       }
     }
     if (kind === 'cop') S(GEO.sphLo, M4(4.6, 15, 3.2, 0, 0, 0, 1.2, 1.2, 0.6), '#ffd54a');   // жетон
+    if (kind === 'swat') {   // бронежилет, шлем с забралом, автомат
+      S(GEO.box, M4(0.4, 13.5, 0, 0, 0, 0, 13, 9, 14.4), '#3a4a2e');
+      S(GEO.sphHi, M4(0.8, 27.4, 0, 0, 0, 0, 6.2, 4.4, 6.6), '#15171a');
+      S(GEO.box, M4(6.2, 24.6, 0, 0, 0, 0, 1, 2.6, 8.6), '#2a3a4a');
+      S(GEO.box, M4(6, 14.5, -5.5, 0, 0, 0, 11, 1.6, 1.6), '#0d0d0f');
+    }
     const g = mergeParts(parts);
     this.cache.set(key, g);
     return g;
@@ -846,8 +857,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
         const tb = new THREE.Mesh(GEO.box, rm); tb.scale.set(14, 1.6, 0.6); o.tail.add(tb);
         mesh.add(o.rotor, o.tail);
       }
-      if (c.model === 'police') {
-        const h = 18.6;
+      if (c.model === 'police' || c.model === 'swat') {
+        const h = c.model === 'swat' ? 22 : 18.6;
         o.red = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({ color: '#7a1010' }));
         o.blue = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({ color: '#10207a' }));
         o.red.scale.set(5, 2.6, 7); o.red.position.set(-1, h, 4.2);
@@ -947,7 +958,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       if (!isOnScreen(p.x, p.y, 60)) { const o = this.pigMeshes.get(p); if (o) { o.root.visible = false; o.seen = this.frameId; } continue; }
       let o = this.pigMeshes.get(p);
       if (!o) {
-        o = this.makePig(p.shirt, p.skin, p.cop ? '#1d3d8f' : p.hat, p.cop ? 'cop' : p.vip === 'maxim' ? 'maxim' : 'ped');
+        o = this.makePig(p.shirt, p.skin, p.swat ? '#111' : p.cop ? '#1d3d8f' : p.hat, p.swat ? 'swat' : p.cop ? 'cop' : p.vip === 'maxim' ? 'maxim' : 'ped');
         this.scene.add(o.root); this.pigMeshes.set(p, o);
       }
       o.seen = this.frameId;
@@ -1283,7 +1294,11 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
 
   // вертолёт ППС с прожектором
   updatePoliceHeli(dt) {
-    const h = Police.heli;
+    this.phs = this.phs || [];
+    const list = Police.helis || [];
+    for (let i = 0; i < Math.max(list.length, this.phs.length); i++) { this.ph = this.phs[i]; this.drawPoliceHeli(dt, list[i]); this.phs[i] = this.ph; }
+  },
+  drawPoliceHeli(dt, h) {
     if (!h) { if (this.ph) this.ph.root.visible = this.ph.cone.visible = this.ph.spot.visible = false; return; }
     if (!this.ph) {
       const root = new THREE.Group();

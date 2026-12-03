@@ -13,6 +13,7 @@ const MODELS = {
   moto: { name: 'Хрюкати', l: 30, w: 10, max: 600, acc: 600, grip: 10.5, turn: 3.6, mass: 0.45, hp: 60, value: 1600, bike: true },
   chopper: { name: 'Сало-Харлей', l: 34, w: 11, max: 500, acc: 460, grip: 9.5, turn: 3.0, mass: 0.6, hp: 75, value: 2200, bike: true },
   boat: { name: 'Хрю-Катер', l: 46, w: 18, max: 520, acc: 320, grip: 2.6, turn: 2.2, mass: 1.2, hp: 140, value: 3000, boat: true },
+  swat: { name: 'Хрюцназ', l: 58, w: 28, max: 500, acc: 420, grip: 9.5, turn: 2.6, mass: 2.4, hp: 320, value: 2500 },
   heli: { name: 'Хрюкоптер', l: 62, w: 20, max: 520, acc: 300, grip: 10, turn: 2.0, mass: 1.4, hp: 170, value: 6000, heli: true },
   gang: { name: 'Кабан GT', l: 48, w: 25, max: 470, acc: 420, grip: 9.5, turn: 3.0, mass: 1.15, hp: 110, value: 1800 },
 };
@@ -25,7 +26,7 @@ class Car {
   constructor(model, x, y, a, color) {
     this.id = ++CAR_ID; this.model = model; this.m = MODELS[model];
     this.x = x; this.y = y; this.a = a; this.vx = 0; this.vy = 0; this.av = 0;
-    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : model === 'sausage' ? '#ffd23f' : model === 'heli' ? '#2a6fdb' : model === 'boat' ? '#f4f4f4' : model === 'chopper' ? '#26282c' : pick(CAR_COLORS));
+    this.color = color || (model === 'police' ? '#f4f4f4' : model === 'taxi' ? '#f5c518' : model === 'gang' ? '#2f6b2f' : model === 'sausage' ? '#ffd23f' : model === 'heli' ? '#2a6fdb' : model === 'boat' ? '#f4f4f4' : model === 'chopper' ? '#26282c' : model === 'swat' ? '#1a1a1e' : pick(CAR_COLORS));
     this.alt = 0; this.valt = 0; this.rotor = 0;
     this.hp = this.m.hp; this.state = 'ok'; this.burn = 0;
     this.driver = null; this.ctl = { th: 0, st: 0, hb: false };
@@ -279,6 +280,8 @@ function explode(c, noSplash) {
       k.vx += (k.x - c.x) / (d || 1) * f; k.vy += (k.y - c.y) / (d || 1) * f; k.av += rand(-3, 3);
     }
   }
+  // передача огня: соседние машины начинают дымить и через 5 секунд загораются
+  for (const k of G.cars) if (k !== c && k.state === 'ok' && !k.smolder && !(k.alt > 6) && d2(k.x, k.y, c.x, c.y) < 120 * 120) k.smolder = 5;
   for (const p of G.peds) { const d = dist(p.x, p.y, c.x, c.y); if (d < 120) knockPed(p, (p.x - c.x) / (d || 1) * 300, (p.y - c.y) / (d || 1) * 300, null); }
   if (P.car === c) { Game.wasted('Тачка взорвалась вместе с тобой'); }
   else if (!P.car) {
@@ -311,6 +314,17 @@ function bikeTrick(c, dt) {
 
 function postCar(c, dt) {
   if (c.m.bike) bikeTrick(c, dt);
+  if (c.smolder > 0 && c.state === 'ok') {   // тлеет: чёрный дым, потом огонь
+    c.smolder -= dt;
+    if (Math.random() < 0.5) FX.smoke(c.x + rand(-8, 8), c.y + rand(-6, 6), true);
+    if (c.smolder <= 0) { damageCar(c, c.hp + 1); if (c === P.car) HUD.say('Тачка загорелась от соседней! Выпрыгивай!', '#ff8a3d', 3); }
+  }
+  if (c.state === 'burning' && Math.random() < dt * 0.35)   // горящая машина может поджечь соседа вплотную
+    for (const k of G.cars) if (k !== c && k.state === 'ok' && !k.smolder && !(k.alt > 6) && d2(k.x, k.y, c.x, c.y) < 60 * 60) k.smolder = 5;
+  if (c.state === 'wreck' && !c.mission && c !== P.car) {   // обломки убираем через 3 минуты
+    c.wreckT = (c.wreckT || 0) + dt;
+    if (c.wreckT > 180) { c.dead = true; return; }
+  }
   if (c.state === 'burning') {
     c.burn -= dt;
     if (Math.random() < 0.8) FX.fire(c.x + rand(-10, 10), c.y + rand(-8, 8));

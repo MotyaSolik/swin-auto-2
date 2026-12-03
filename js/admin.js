@@ -143,7 +143,7 @@ const Admin = {
   },
   spawnCar(model) {
     const o = this.where(), r = World.nearestTile(o.x + 60, o.y, [TL.ROAD]);
-    const c = new Car(model, r.x, r.y, 0);
+    const c = new Car(model, r.x, r.y, 0); c.mine = true;
     for (const q of G.cars) if (q !== P.car && d2(q.x, q.y, c.x, c.y) < 60 * 60) q.dead = true;
     G.cars.push(c);
     if (P.car) { const old = P.car; Game.exitCar(true); old.dead = true; }

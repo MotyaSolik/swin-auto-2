@@ -20,8 +20,8 @@ android {
         targetSdk = 35
         val vc: Int = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionCode = vc
-        // $winAuto II: до 16 — 2.0.N, 17 — бета для тестеров 2.1, дальше 2.1.N
-        versionName = if (vc >= 17) (if (vc == 17) "2.1" else "2.1." + (vc - 17)) else "2.0." + vc
+        // $winAuto II: до 16 — 2.0.N, 17 — бета 2.1, дальше 2.1.N, 20 — релиз 2.2
+        versionName = if (vc >= 20) (if (vc == 20) "2.2" else "2.2." + (vc - 20)) else if (vc >= 17) (if (vc == 17) "2.1" else "2.1." + (vc - 17)) else "2.0." + vc
     }
 
     // Постоянный ключ подписи берётся из секретов GitHub (см. README).

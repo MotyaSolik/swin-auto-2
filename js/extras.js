@@ -99,7 +99,7 @@ const Garage = {
   take(i) {
     const g = G.garage, sc = g.cars[i], p = this.place();
     const s = World.snapLane(p.x, p.y, 0) || { x: p.x, y: p.y, dir: 0 };
-    const c = new Car(sc.model, s.x, s.y, (s.dir || 0) * Math.PI / 2, sc.color);
+    const c = new Car(sc.model, s.x, s.y, (s.dir || 0) * Math.PI / 2, sc.color); c.mine = true;
     for (const o of G.cars) if (o.driver !== 'player' && d2(o.x, o.y, c.x, c.y) < 80 * 80) o.dead = true;
     G.cars.push(c);
     g.cars.splice(i, 1);

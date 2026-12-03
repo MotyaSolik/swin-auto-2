@@ -149,7 +149,7 @@ const CarShop = {
     }
     const pl = this.place(), r = World.nearestTile(pl.x, pl.y, it.m === 'heli' ? [TL.LOT, TL.WALK, TL.ROAD] : [TL.ROAD]);
     for (const q of G.cars) if (d2(q.x, q.y, r.x, r.y) < 70 * 70) q.dead = true;
-    const c = new Car(it.m, r.x, r.y, 0, this.color());
+    const c = new Car(it.m, r.x, r.y, 0, this.color()); c.mine = true;
     G.cars.push(c); this.close(); Game.enterCar(c);
     HUD.big('НОВАЯ ТАЧКА!', `${c.m.name} — твоя. Поставь в гараж, чтобы не потерять.`, '#00e0ff', 3);
     Dodo.news(`В «Хрю-Моторс» купили ${c.m.name}. Продавец плакал от счастья.`);
