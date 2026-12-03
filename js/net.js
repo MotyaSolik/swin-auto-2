@@ -29,7 +29,7 @@ const Net = {
       const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(window.SWIN_FIREBASE);
       this.db = app.database();
       this.db.ref('.info/connected').on('value', s => { this.connected = !!s.val(); });
-      Roles.listen();
+      Roles.listen(); Mods.listen();
       this.db.ref('.info/serverTimeOffset').on('value', s => { this.tOff = s.val() || 0; });   // общее время суток
     } catch (e) { this.err = String(e.message || e); return false; }
     if (!this.id) this.id = Math.random().toString(36).slice(2, 12).padEnd(10, '0');
@@ -128,6 +128,7 @@ const Net = {
       car: c ? c.model : '', cc: c ? c.color : '', h: c && c.alt ? Math.round(c.alt) : 0, lk: Look.key(), st: G.over ? G.over.type : (P.stun > 0 ? 'stun' : ''),
       w: Police.stars(), m: Math.floor(P.money), t: firebase.database.ServerValue.TIMESTAMP,
       ...(Admin.me() ? { adm: Account.user.uid } : {}),
+      ...(Admin.mod() ? { mod: 1 } : {}),
       ...(Account.user ? { uid: Account.user.uid } : {}),
     };
   },

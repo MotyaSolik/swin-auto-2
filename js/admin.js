@@ -83,6 +83,32 @@ const Bugs = {
   },
 };
 
+// ---------- Малые админы (модераторы): mods2/<uid> = ник; назначает и снимает только админ ----------
+const Mods = {
+  map: {}, listening: false,
+  listen() {
+    const db = Roles.db();
+    if (this.listening || !db) return;
+    this.listening = true;
+    const r = db.ref('mods2');
+    const put = s => {
+      const was = !!this.map[s.key]; this.map[s.key] = s.val() || true;
+      if (Account.user && s.key === Account.user.uid && !was) { HUD.big('🔰 МАЛЫЙ АДМИН', 'Админ выдал тебе права модератора. Панель — в телефоне', '#4fc3ff', 4); Support.start(); }
+    };
+    r.on('child_added', put); r.on('child_changed', put);
+    r.on('child_removed', s => { delete this.map[s.key]; if (Account.user && s.key === Account.user.uid) HUD.toast('🔰 Права малого админа сняты'); });
+  },
+  has(uid) { return !!uid && !!this.map[uid]; },
+  set(uid, nick, on) {
+    if (!Admin.me() || !uid) return;
+    const db = Roles.db(); if (!db) return;
+    const ref = db.ref('mods2/' + uid);
+    (on ? ref.set(String(nick).slice(0, 20)) : ref.remove())
+      .then(() => HUD.toast(on ? `🔰 ${nick} теперь малый админ` : `🔰 ${nick} больше не малый админ`))
+      .catch(e => HUD.toast('⚠ ' + accError(e)));
+  },
+};
+
 const Admin = {
   uid: null,          // uid админа (знают все — нужно, чтобы проверять его команды в онлайне)
   god: false, noCops: false,
@@ -97,6 +123,10 @@ const Admin = {
   },
   me() { return !!(Account.user && Account.user.verified && this.uid && Account.user.uid === this.uid); },
   isAdminUid(uid) { return !!uid && uid === this.uid; },
+  // малый админ: подтверждённый аккаунт из списка mods2
+  mod() { return !!(Account.user && Account.user.verified && Mods.has(Account.user.uid)) && !this.me(); },
+  staff() { return this.me() || this.mod(); },
+  isStaffUid(uid) { return this.isAdminUid(uid) || Mods.has(uid); },
 
   tick() {
     if (!this.me()) { this.god = this.noCops = false; return; }
@@ -125,21 +155,41 @@ const Admin = {
   kick(id) { Net.sendEvent(id, 'kick', {}); HUD.toast('🛡 Игрок выгнан: ' + (Net.players[id] || {}).n); },
   announce(text) {
     for (const id in Net.players) Net.sendEvent(id, 'ann', { m: text });
-    this.showAnn(text);
+    this.showAnn(text, !this.me());
   },
-  showAnn(text) { HUD.big('🛡 ADMIN', String(text).slice(0, 80), '#ff5050', 4.5); Sfx.jingle(true); },
+  showAnn(text, mod) { HUD.big(mod ? '🔰 МОДЕРАТОР' : '🛡 ADMIN', String(text).slice(0, 80), mod ? '#4fc3ff' : '#ff5050', 4.5); Sfx.jingle(true); },
 
   // команды от админа: выполняем, только если событие подписано uid админа
   onEvent(e) {
-    if (!this.isAdminUid(e.auid)) return true;   // подделка — молча игнорируем
+    if (!this.isStaffUid(e.auid)) return true;   // подделка — молча игнорируем
+    if (this.me() && !this.isAdminUid(e.auid) && (e.k === 'kick' || e.k === 'tpme')) return true;   // модератор не командует админом
     if (e.k === 'kick') { Net.leave(); HUD.big('ТЕБЯ ВЫГНАЛИ', 'Админ выгнал тебя из комнаты', '#ff5050', 4); return true; }
-    if (e.k === 'ann') { this.showAnn(e.m || ''); return true; }
+    if (e.k === 'ann') { this.showAnn(e.m || '', !this.isAdminUid(e.auid)); return true; }
     if (e.k === 'tpme') { if (G.state === 'play') this.teleport(Number(e.x) || 0, Number(e.y) || 0); return true; }
     return true;
   },
 
   // ---------- пункты админ-панели в телефоне ----------
+  // урезанная панель малого админа: порядок в онлайне, баги и поддержка — без денег, бессмертия и ролей
+  modItems(Ph) {
+    const it = [
+      { label: '🔰 Ты — малый админ', sub: 'Кик, объявления, телепорт к игрокам, баг-репорты, ответы в Dodo', act() {} },
+      { label: `🐞 Баг-репорты${Bugs.list.length ? ' (' + Bugs.list.length + ')' : ''}`, sub: 'Что пишут тестеры', color: '#7a4a10', act: () => { Bugs.sel = null; Bugs.load(); Ph.screen = 'adminBugs'; Ph.sel = 0; } },
+    ];
+    if (!Net.room) { it.push({ label: 'Зайди в онлайн', sub: 'Кик и объявления работают в комнате или «Общем мире»', act() {} }); return it; }
+    it.push({ label: '📢 Объявление всей комнате', act: () => TextInput.ask({ title: 'Объявление модератора', max: 80, done: t => this.announce(t) }) });
+    for (const id in Net.players) {
+      const p = Net.players[id];
+      if (this.isAdminUid(p.uid)) continue;   // админа не трогаем
+      it.push({ label: '👢 Выгнать: ' + p.n, face: p.color, act: () => this.kick(id) });
+      it.push({ label: '🧲 Притянуть к себе: ' + p.n, face: p.color, act: () => { const o = this.where(); Net.sendEvent(id, 'tpme', { x: Math.round(o.x), y: Math.round(o.y) }); HUD.toast('🔰 ' + p.n + ' летит к тебе'); } });
+      it.push({ label: '🚀 Телепорт к: ' + p.n, face: p.color, act: () => { this.teleport(p.rx, p.ry); Ph.close(); } });
+    }
+    return it;
+  },
+
   items(Ph) {
+    if (!this.me()) return this.mod() ? this.modItems(Ph) : [];
     const it = [
       { label: `🐞 Баг-репорты${Bugs.list.length ? ' (' + Bugs.list.length + ')' : ''}`, sub: 'Что пишут тестеры', color: '#7a4a10', act: () => { Bugs.sel = null; Bugs.load(); Ph.screen = 'adminBugs'; Ph.sel = 0; } },
       { label: `🛡 Бессмертие: ${this.god ? 'ВКЛ' : 'выкл'}`, sub: 'Здоровье не кончается', act: () => { this.god = !this.god; } },
@@ -157,6 +207,7 @@ const Admin = {
       { label: '❤ Полное здоровье и броня', act: () => { P.hp = 100; P.armor = 100; if (P.car) P.car.hp = P.car.m.hp; } },
       { label: '🔫 Всё оружие', act: () => { for (const k in WEAPONS) G.weapons.owned[k] = true; HUD.toast('🛡 Всё оружие твоё'); } },
     ];
+    for (const uid in Mods.map) it.push({ label: '🔰 Малый админ: ' + (typeof Mods.map[uid] === 'string' ? Mods.map[uid] : uid.slice(0, 6)), sub: 'Нажми — снять права', act: () => Mods.set(uid, Mods.map[uid], false) });
     it.push({ label: '🏷 Моя роль', sub: (Roles.mine() || {}).t || 'нет', act: () => { this.roleFor = { uid: Account.user.uid, n: Account.user.nick }; Ph.screen = 'adminRole'; Ph.sel = 0; } });
     if (Net.room) {
       it.push({ label: '📢 Объявление всей комнате', act: () => TextInput.ask({ title: 'Объявление от админа', max: 80, done: t => this.announce(t) }) });
@@ -164,6 +215,7 @@ const Admin = {
         const p = Net.players[id];
         it.push(p.uid ? { label: '🏷 Роль: ' + p.n, sub: (Roles.of(p.uid) || {}).t || 'нет роли', face: p.color, act: () => { this.roleFor = { uid: p.uid, n: p.n }; Ph.screen = 'adminRole'; Ph.sel = 0; } }
           : { label: '🏷 Роль: ' + p.n, sub: 'гость — роль только с аккаунтом', face: p.color, act() {} });
+        if (p.uid) it.push(Mods.has(p.uid) ? { label: '🔰 Снять малого админа: ' + p.n, face: p.color, act: () => Mods.set(p.uid, p.n, false) } : { label: '🔰 Сделать малым админом: ' + p.n, sub: 'Кик, объявления, баги, ответы в Dodo', face: p.color, act: () => Mods.set(p.uid, p.n, true) });
         it.push({ label: '👢 Выгнать: ' + p.n, face: p.color, act: () => this.kick(id) });
         it.push({ label: '🧲 Притянуть к себе: ' + p.n, face: p.color, act: () => { const o = this.where(); Net.sendEvent(id, 'tpme', { x: Math.round(o.x), y: Math.round(o.y) }); HUD.toast('🛡 ' + p.n + ' летит к тебе'); } });
         it.push({ label: '🚀 Телепорт к: ' + p.n, face: p.color, act: () => { this.teleport(p.rx, p.ry); Ph.close(); } });
@@ -203,7 +255,7 @@ const Support = {
       this.listening = true;
       db.ref('support2/' + Dodo.myId() + '/msgs').limitToLast(30).on('child_added', s => this.onMsg(Dodo.myId(), s.key, s.val(), false));
     }
-    if (Admin.me() && !this.adm) {
+    if (Admin.staff() && !this.adm) {
       this.adm = true;
       db.ref('support2').on('child_added', s => this.watch(s.key), () => { this.adm = false; });
     }
@@ -217,7 +269,7 @@ const Support = {
   // чат «🛡 Админ» есть у каждого игрока (кроме самого админа)
   ensure() {
     const d = Dodo.data();
-    if (Admin.me()) { delete d.chats.adm; return; }
+    if (Admin.staff()) { delete d.chats.adm; return; }
     if (!d.chats.adm) d.chats.adm = { name: '🛡 Админ', face: '#d83030', support: true, msgs: [{ me: false, text: 'Нашёл баг или есть вопрос? Пиши сюда — админ ответит, даже если ты не в онлайне.', t: Date.now() }] };
   },
 

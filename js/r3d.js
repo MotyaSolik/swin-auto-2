@@ -1562,8 +1562,8 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       const q = this.project(np.rx, np.ry, np.ghost ? 34 : 46);
       if (q.behind) continue;
       g.font = `bold 14px ${FONT}`; g.textAlign = 'center';
-      const adm = Admin.isAdminUid(np.adm);
-      outlined(g, (adm ? '🛡 ' : '') + (Net.richest() === id ? '👑 ' : '') + np.n + (np.w >= 6 ? ' ' + '🌈'.repeat(np.w - 5) : np.w ? ' ' + '★'.repeat(np.w) : ''), q.x, q.y, adm ? '#ff5050' : np.color, '#000', 4);
+      const adm = Admin.isAdminUid(np.adm), mod = !adm && Mods.has(np.uid);
+      outlined(g, (adm ? '🛡 ' : mod ? '🔰 ' : '') + (Net.richest() === id ? '👑 ' : '') + np.n + (np.w >= 6 ? ' ' + '🌈'.repeat(np.w - 5) : np.w ? ' ' + '★'.repeat(np.w) : ''), q.x, q.y, adm ? '#ff5050' : mod ? '#4fc3ff' : np.color, '#000', 4);
       const role = Roles.of(np.uid);
       if (role) { g.font = `bold 11px ${FONT}`; outlined(g, '[' + role.t + ']', q.x, q.y - 15, role.c || '#ffd54a', '#000', 3); }
       if (np.say && np.sayT > 0) {

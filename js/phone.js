@@ -16,7 +16,7 @@ const PHONE_APPS = [
 ];
 
 // приложения телефона: «Админ» видит только админ
-const phoneApps = () => PHONE_APPS.filter(a => a.id !== 'admin' || Admin.me());
+const phoneApps = () => PHONE_APPS.filter(a => a.id !== 'admin' || Admin.staff());
 
 const busyReply = 'Ты уже занят делом. Сначала закончи задание (или брось его: Backspace).';
 
@@ -121,7 +121,7 @@ const Phone = {
         if (!L.length) it.push({ label: 'Песен пока нет', sub: 'Скачай mp3 на телефон и добавь сюда', act() {} });
         return it;
       }
-      case 'admin': return Admin.me() ? Admin.items(this) : [];
+      case 'admin': return Admin.staff() ? Admin.items(this) : [];
       case 'adminCars': return Admin.carItems(this);
       case 'adminStory': return Admin.storyItems(this);
       case 'adminRole': return Admin.roleItems(this);
