@@ -1,5 +1,5 @@
 'use strict';
-// ---------- Контент версии 2.1: бизнесы, одежда, погода, задания Максима, онлайн-режимы, обучение ----------
+// ---------- Контент версии 2.1: бизнесы, одежда, погода, задания Ксюши, онлайн-режимы, обучение ----------
 
 // ====================== 💼 Бизнесы ======================
 const BIZ = [
@@ -80,7 +80,7 @@ const CLOTHES = [
   { id: 'hat:gold', kind: 'hat', v: 'gold', name: 'Золотой цилиндр', price: 0 },
   { id: 'hat:cap', kind: 'hat', v: 'cap', name: 'Кепка задом наперёд', price: 300 },
   { id: 'hat:cowboy', kind: 'hat', v: 'cowboy', name: 'Ковбойская шляпа', price: 900 },
-  { id: 'hat:bow', kind: 'hat', v: 'bow', name: 'Бантик (как у Максима)', price: 700 },
+  { id: 'hat:bow', kind: 'hat', v: 'bow', name: 'Бантик (как у Ксюши)', price: 700 },
   { id: 'hat:crown', kind: 'hat', v: 'crown', name: 'Корона Короля', price: 6000 },
   { id: 'hat:none', kind: 'hat', v: 'none', name: 'Без шапки', price: 0 },
   { id: 'gl:shades', kind: 'glasses', v: 'shades', name: 'Тёмные очки', price: 0 },
@@ -174,17 +174,17 @@ const Weather = {
   name() { return { clear: 'Ясно', rain: 'Дождь', storm: 'Гроза', fog: 'Туман' }[this.kind]; },
 };
 
-// ====================== 💅 Задания Максима Фембоя ======================
+// ====================== 💅 Задания Ксюши ======================
 const MaximJobs = {
   defs() {
     const mx = () => Maxim.p;
-    const pickup = (label) => ({ text: () => (P.car ? label : 'Нужна машина — Максим пешком не ходит'), target: () => mx(),
-      check: () => !!(P.car && mx() && inCarNear(mx(), 90, 70)), done() { const p = mx(); if (p) { p.dead = true; Maxim.p = null; Maxim.spawnT = 90; } Sfx.door(); HUD.say('Максим: «Ой, какой салон! Только не гони, у меня укладка.»', '#ff8fc0', 3); } });
+    const pickup = (label) => ({ text: () => (P.car ? label : 'Нужна машина — Ксюша пешком не ходит'), target: () => mx(),
+      check: () => !!(P.car && mx() && inCarNear(mx(), 90, 70)), done() { const p = mx(); if (p) { p.dead = true; Maxim.p = null; Maxim.spawnT = 90; } Sfx.door(); HUD.say('Ксюша: «Ой, какой салон! Только не гони, у меня укладка.»', '#ff8fc0', 3); } });
     return [
       { title: 'Салон красоты', reward: 800, brief: 'Красавчик, выручай! У меня запись в бутик «Хрю-Шик», а такси опять не едет.\nПодбери меня на машине и отвези. Только аккуратно — у меня укладка!',
-        steps: [pickup('Подбери Максима (подъедь и остановись)'),
-          { text: 'Отвези Максима в бутик «Хрю-Шик»', target: () => World.places.clothes, check: () => inCarNear(World.places.clothes, 90, 120) }],
-        done() { HUD.say('Максим: «Спасибо, ты лучший! Загляни сюда сам — тебе пойдёт розовый.»', '#ff8fc0', 4); } },
+        steps: [pickup('Подбери Ксюшу (подъедь и остановись)'),
+          { text: 'Отвези Ксюшу в бутик «Хрю-Шик»', target: () => World.places.clothes, check: () => inCarNear(World.places.clothes, 90, 120) }],
+        done() { HUD.say('Ксюша: «Спасибо, ты лучший! Загляни сюда сам — тебе пойдёт розовый.»', '#ff8fc0', 4); } },
       { title: 'Украденный бантик', reward: 1200, brief: 'Катастрофа! Какой-то кабан из банды Короля стащил мой любимый бантик!\nДогони его, верни бантик, и я сделаю тебе скидку на всё в «Хрю-Шик»... шучу. Но заплачу!',
         start(m) {
           const o = playerPos(), r = World.randomRoadPoint(o.x, o.y, 600, 1100), s = World.nearestTile(r.x, r.y, [TL.WALK]);
@@ -193,20 +193,20 @@ const MaximJobs = {
         },
         steps: [{ text: 'Догони вора и отбери бантик', target: m => m.data.thief, check: m => !m.data.thief || m.data.thief.state === 'down' || m.data.thief.dead,
           done(m) { if (m.data.thief) m.data.thief.mission = false; HUD.say('Бантик у тебя! Розовый, с блёстками.', '#ff8fc0', 2.5); } },
-        { text: 'Верни бантик Максиму (у Игротеки)', target: () => Maxim.p || Maxim.home(), check: () => near(Maxim.p || Maxim.home(), 80) }],
-        done() { HUD.say('Максим: «Мой бантик! Ты настоящий герой 💖»', '#ff8fc0', 4); } },
+        { text: 'Верни бантик Ксюше (у Игротеки)', target: () => Maxim.p || Maxim.home(), check: () => near(Maxim.p || Maxim.home(), 80) }],
+        done() { HUD.say('Ксюша: «Мой бантик! Ты настоящий герой 💖»', '#ff8fc0', 4); } },
       { title: 'Показ мод', reward: 2000, time: 160, brief: 'Сегодня мой показ в клубе «Свиная Отбивная»! Но за мной охотятся папарацци — они уже настучали в ППС.\nОтвези меня в клуб, пока не начался показ. Быстрее, быстрее!',
-        steps: [pickup('Подбери Максима — показ скоро!'),
-          { text: 'Довези Максима до клуба «Свиная Отбивная»', target: () => World.places.club, start() { Police.crime(0, 2); HUD.say('Папарацци настучали в ППС!', '#ff6b6b', 2.5); },
+        steps: [pickup('Подбери Ксюшу — показ скоро!'),
+          { text: 'Довези Ксюшу до клуба «Свиная Отбивная»', target: () => World.places.club, start() { Police.crime(0, 2); HUD.say('Папарацци настучали в ППС!', '#ff6b6b', 2.5); },
             check: () => inCarNear(World.places.club, 90, 140) }],
-        done() { HUD.say('Максим: «Я звезда подиума! А ты — звезда дорог.»', '#ff8fc0', 4); Dodo.news('Показ мод Максима Фембоя в клубе «Свиная Отбивная» прошёл на ура. Папарацци остались ни с чем.'); } },
+        done() { HUD.say('Ксюша: «Я звезда подиума! А ты — звезда дорог.»', '#ff8fc0', 4); Dodo.news('Показ мод Ксюши в клубе «Свиная Отбивная» прошёл на ура. Папарацци остались ни с чем.'); } },
     ];
   },
   next() { const i = G.stats.maximJob || 0; return this.defs()[i] || null; },
   offer() {
     const d = this.next();
-    if (!d) { Maxim.p && Maxim.p.sayIt('Ты уже сделал для меня всё, красавчик 💅'); return; }
-    Game.dialog('Максим Фембой', `Задание «${d.title}»`, d.brief, `Награда: ${fmtMoney(d.reward)}`, () => {
+    if (!d) { Maxim.p && Maxim.p.sayIt('Ты уже столько для меня сделал, красавчик 💅'); return; }
+    Game.dialog('Ксюша', `Задание «${d.title}»`, d.brief, `Награда: ${fmtMoney(d.reward)}`, () => {
       const def = Object.assign({}, d, { side: 'maxim', done: () => { G.stats.maximJob = (G.stats.maximJob || 0) + 1; d.done && d.done(); } });
       Missions.start(def);
     });

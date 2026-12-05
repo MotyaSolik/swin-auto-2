@@ -274,6 +274,9 @@ const PigModel = {
       for (const z of [-1, 1]) S(GEO.cone, M4(0.5, 29.2, z * 2.6, z * Math.PI / 2, 0, 0, 2.2, 4, 1.2), '#ff3d8b');
       for (const z of [-1, 1]) S(GEO.sphLo, M4(6.6, 25.4, z * 2.5, 0, 0, 0, 0.9, 0.25, 1.1), '#3a1030');   // реснички
       S(GEO.torus, M4(1.2, 17.6, 0, Math.PI / 2, 0, 0.2, 5.1, 5.1, 2), '#ffffff');   // жемчужное ожерелье
+      for (const z of [-1, 1]) { S(GEO.sphHi, M4(-3.6, 23.5, z * 6.2, 0, 0, 0, 2.6, 3.6, 2.6), '#e8b04a'); S(GEO.sphLo, M4(-2.2, 26, z * 5.6, 0, 0, 0, 1.2, 1.2, 1.2), '#ff3d8b'); }   // косички с резинками
+      S(GEO.sphHi, M4(-1.2, 26.4, 0, 0, 0, 0, 5.6, 3.4, 6.2), '#e8b04a');   // чёлка-причёска
+      S(GEO.box, M4(9.2, 20.4, 0, 0, 0, 0, 0.4, 0.6, 2.4), '#d81e5a');   // помада
       hat = null;
     }
     if (hat) {
@@ -1577,7 +1580,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
         if (pd.angry > 0) { g.font = `bold 14px ${FONT}`; g.textAlign = 'center'; outlined(g, '💢', top.x, top.y - 10, '#ff4040', '#000', 2); }
         g.globalAlpha = 1;
       }
-      if (pd.vip === 'maxim') { g.font = `bold 13px ${FONT}`; g.textAlign = 'center'; outlined(g, '💅 Максим Фембой', top.x, top.y - 12, '#ff8fc0', '#000', 3); }
+      if (pd.vip === 'maxim') { g.font = `bold 13px ${FONT}`; g.textAlign = 'center'; outlined(g, '💅 Ксюша', top.x, top.y - 12, '#ff8fc0', '#000', 3); }
       if (pd.special === 'wait') {
         const kk = Math.sin(G.time * 8) > 0;
         g.font = `bold 15px ${FONT}`; g.textAlign = 'center'; outlined(g, kk ? '✋' : 'Такси!', top.x, top.y - 12, '#ffd23f', '#000', 3);
