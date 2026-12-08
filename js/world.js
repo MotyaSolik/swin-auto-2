@@ -251,7 +251,8 @@ const World = {
     const s = 4, N = this.N;
     const c = document.createElement('canvas'); c.width = c.height = N * s;
     const g = c.getContext('2d');
-    const col = ['#5da150', '#3b3b44', '#8d8d95', '#222', '#2f7fc1', '#4f9a45', '#55555c', '#e6d39a'];
+    const col = typeof NY !== 'undefined' && NY.on() ? ['#e8eef4', '#4a4a52', '#c4c8ce', '#222', '#2f7fc1', '#dfe8ef', '#7a7a82', '#e8eef4']   // зима
+      : ['#5da150', '#3b3b44', '#8d8d95', '#222', '#2f7fc1', '#4f9a45', '#55555c', '#e6d39a'];
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       g.fillStyle = col[this.tiles[y * N + x]]; g.fillRect(x * s, y * s, s, s);
     }

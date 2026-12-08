@@ -4,6 +4,7 @@
 // Здесь мир просто показывается в 3D: x → X, y → Z, высота → Y.
 
 const V3 = (x, y, h) => new THREE.Vector3(x, h, y);
+let WINTER = false, SNOW_C = null;   // снежная карта (новогодний сезон)
 let R3D_DT = 1 / 60;
 const dtGlobal = () => R3D_DT;
 
@@ -325,6 +326,7 @@ const R3D = {
     this.ok = true;
     try { this.gfx = localStorage.getItem('swinauto2.gfx') || (Touch.on ? 'mid' : 'high'); } catch (e) { /* по умолчанию */ }
     geoInit();
+    WINTER = typeof NY !== 'undefined' && NY.on(); SNOW_C = new THREE.Color('#f2f6fa');
     const ren = this.ren;
     ren.setClearColor(0x8fc4f0, 1);
     ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.25;
@@ -559,6 +561,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     const col = new THREE.Color();
     const quad = (A, a, b, c, d, nrm, color, uvs) => {
       col.set(color);
+      if (WINTER && nrm[1] > 0.5) col.lerp(SNOW_C, 0.85);   // зимой всё, что смотрит вверх, — под снегом
       for (const [v, k] of [[a, 0], [b, 1], [c, 2], [a, 0], [c, 2], [d, 3]]) {
         A.p.push(v[0], v[1], v[2]); A.n.push(nrm[0], nrm[1], nrm[2]); A.c.push(col.r, col.g, col.b);
         if (A.u) A.u.push(uvs[k][0], uvs[k][1]);
@@ -661,7 +664,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       crowns.setMatrixAt(i * 2, M4(t.x, th + r * 0.62, t.y, 0, t.c * 6, 0, r * 0.95, r * 0.88, r * 0.95));
       crowns.setMatrixAt(i * 2 + 1, M4(t.x - r * 0.25, th + r * 1.15, t.y - r * 0.2, 0.4, t.c * 3, 0, r * 0.6, r * 0.55, r * 0.6));
       crowns.setColorAt(i * 2, c.set(t.c < 0.5 ? '#2f7a33' : '#3a8a3a'));
-      crowns.setColorAt(i * 2 + 1, c.set(t.c < 0.5 ? '#43993f' : '#52a84a'));
+      crowns.setColorAt(i * 2 + 1, WINTER ? c.set('#f2f6fa') : c.set(t.c < 0.5 ? '#43993f' : '#52a84a'));   // зимой верхушки в снегу
     });
     trunks.castShadow = crowns.castShadow = true; crowns.receiveShadow = true;
     this.scene.add(trunks, crowns);
@@ -1399,7 +1402,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       for (const [dx, dy] of DIRV) {
         if (World.type(tx + dx, ty + dy) !== TL.ROAD) continue;
         const cx = (tx + 0.5 + dx * 0.47) * T, cz = (ty + 0.5 + dy * 0.47) * T;
-        parts.push({ geo: GEO.box, m: M4(cx, 1.3, cz, 0, 0, 0, dx ? 4 : T, 2.6, dy ? 4 : T), color: '#c9c8c0' });
+        parts.push({ geo: GEO.box, m: M4(cx, 1.3, cz, 0, 0, 0, dx ? 4 : T, 2.6, dy ? 4 : T), color: WINTER ? '#f0f4f8' : '#c9c8c0' });
       }
     }
     const m = new THREE.Mesh(mergeParts(parts), this.M.vcol); m.receiveShadow = true;

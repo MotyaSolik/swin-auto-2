@@ -87,10 +87,41 @@ const Render = {
       case TL.BUILD: g.fillStyle = '#26262b'; g.fillRect(px, py, T, T); break;
       case TL.WATER: break;
     }
+    if (typeof NY !== 'undefined' && NY.on()) this.winterTile(g, t, tx, ty, px, py, h);   // зима: всё под снегом
     if (t !== TL.BUILD && t !== TL.WATER) {
       g.fillStyle = 'rgba(0,0,0,0.22)';
       if (W.type(tx - 1, ty) === TL.BUILD) g.fillRect(px, py, 14, T);
       if (W.type(tx, ty - 1) === TL.BUILD) g.fillRect(px, py, T, 14);
+    }
+  },
+
+  // снежный слой поверх обычного тайла
+  winterTile(g, t, tx, ty, px, py, h) {
+    const W = World, snowy = '#eef3f8';
+    const speck = (n, col) => { g.fillStyle = col; for (let k = 0; k < n; k++) g.fillRect(px + hash2(tx * 13 + k, ty * 7) * 62, py + hash2(tx * 3, ty * 17 + k) * 62, 2, 2); };
+    switch (t) {
+      case TL.GRASS: case TL.PARK: case TL.SAND:
+        g.fillStyle = h < 0.5 ? snowy : '#e8eef5'; g.fillRect(px, py, T, T);
+        speck(8, 'rgba(150,175,200,0.35)');
+        if (t === TL.PARK && h > 0.7) { g.fillStyle = 'rgba(160,185,210,0.5)'; g.beginPath(); g.ellipse(px + 20 + h * 20, py + 30, 9, 5, 0, 0, TAU); g.fill(); }   // следы и сугробы
+        break;
+      case TL.WALK:
+        g.fillStyle = 'rgba(240,245,250,0.78)'; g.fillRect(px, py, T, T);
+        g.fillStyle = 'rgba(120,130,145,0.25)'; g.fillRect(px + 22, py, 20, T);   // протоптанная дорожка
+        break;
+      case TL.LOT:
+        g.fillStyle = 'rgba(235,240,246,0.4)'; g.fillRect(px, py, T, T); speck(6, 'rgba(255,255,255,0.6)');
+        break;
+      case TL.ROAD: {
+        g.fillStyle = 'rgba(230,236,242,0.12)'; g.fillRect(px, py, T, T);
+        g.fillStyle = 'rgba(240,245,250,0.85)';   // сугробы у обочины
+        if (W.type(tx + 1, ty) === TL.WALK) g.fillRect(px + T - 7, py, 7, T);
+        if (W.type(tx - 1, ty) === TL.WALK) g.fillRect(px, py, 7, T);
+        if (W.type(tx, ty + 1) === TL.WALK) g.fillRect(px, py + T - 7, T, 7);
+        if (W.type(tx, ty - 1) === TL.WALK) g.fillRect(px, py, T, 7);
+        speck(4, 'rgba(255,255,255,0.35)');
+        break;
+      }
     }
   },
 

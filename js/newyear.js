@@ -115,10 +115,7 @@ const NY = {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.snow = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 4.6, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }));
     this.snow.frustumCulled = false; sc.add(this.snow);
-    // иней: светлее земля, крыши и кроны
-    this.frost = [];
-    sc.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.map && o.material.alphaTest > 0) { o.material.emissive = new THREE.Color('#b8c8dc'); this.frost.push([o.material, 0.2]); } });
-    for (const m of [R3D.M.roofs, R3D.M.leaf]) { m.emissive = new THREE.Color('#dde8f4'); this.frost.push([m, m === R3D.M.roofs ? 0.3 : 0.16]); }
+    this.frost = [];   // иней больше не нужен: карта зимой нарисована под снегом
   },
 
   render(dt) {
@@ -127,7 +124,6 @@ const NY = {
     if (on && !this.built) this.build();
     if (!this.built) return;
     for (const o of [this.bulbs, this.giftBox, this.giftRib, this.star]) o.visible = on;
-    for (const [m, k] of this.frost) m.emissiveIntensity = on ? k * (1 - (R3D.nightK || 0) * 0.85) : 0;   // иней: днём заметен, ночью не светится
     if (!on) { this.snow.visible = false; return; }
     // мигающие огоньки
     this.blinkT = (this.blinkT || 0) - dt;
