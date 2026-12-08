@@ -194,6 +194,7 @@ const HUD = {
       if (letter) { g.fillStyle = '#000'; g.font = `bold ${size + 3}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, cx + bx, cy + by + 0.5); g.textBaseline = 'alphabetic'; }
     };
     for (const sv of SERVICES) { const p = World.places[sv.id]; if (p) blip(p.x, p.y, sv.color, sv.letter, false, 6); }
+    for (const q of NY.left()) blip(q.x, q.y, '#ff3d5c', null, false, 3.5);   // новогодние подарки
     if (!Missions.cur) for (const gv of GIVERS) { const p = World.places[gv.id]; if (p) blip(p.x, p.y, gv.color, gv.letter, gv.kind === 'story' && Missions.storyIdx < STORY.length); }
     for (const id in Net.players) { const p = Net.players[id]; blip(p.rx, p.ry, p.color, (p.n || '?')[0], true, 6); }
     for (const c of G.cars) if (c.siren) blip(c.x, c.y, (G.time * 6 | 0) % 2 ? '#ff3030' : '#3060ff', null, false, 4);

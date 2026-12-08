@@ -293,6 +293,7 @@ const Game = {
   init() {
     World.gen(20261201);
     World.buildProps();
+    NY.init();
     Save.load();
     const b = World.places.bacon || { x: World.N * T / 2, y: World.N * T / 2 };
     const s = World.nearestTile(b.x, b.y, [TL.WALK]);
@@ -323,7 +324,7 @@ const Game = {
     setTimeout(() => { Support.ensure(); Support.start(); }, 1500);
     Lights.hackT = 0; Dodo.newsT = 0; Dodo.fillerT = rand(120, 240);
     G.weapons = (d && d.weapons) || { owned: {}, cur: 'fist' }; Weapons.shots = [];
-    G.biz = (d && d.biz) || null; G.look = (d && d.look) || null;
+    G.biz = (d && d.biz) || null; G.look = (d && d.look) || null; G.ny = (d && d.ny) || null;
     if (!d) setTimeout(() => Tutorial.start(), 3500); else Tutorial.on = false;
     Missions.cur = null; Missions.nextDef = null; Police.clearWanted();
     Phone.msgs = (d && d.msgs) || []; Phone.unread = 0; Phone.waypoint = null;
@@ -515,6 +516,7 @@ function playerInput(dt) {
   if (hit('Digit3')) Weapons.select('water');
   if (hit('Digit4')) Weapons.select('stun');
   if (hit('Digit5')) Weapons.select('scratch');
+  if (hit('Digit6')) Weapons.select('orbeez');
   if (P.stun > 0) {
     P.stun -= dt;
     moveBody(P, P.vx * dt, P.vy * dt, 7);
@@ -708,6 +710,7 @@ function update(dt) {
   Dodo.tick(dt);
   Admin.tick();
   Biz.tick(dt);
+  NY.tick(dt);
   OnlineFun.tick();
   Tutorial.tick(dt);
   Maxim.tick(dt);
@@ -715,6 +718,7 @@ function update(dt) {
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && Shop.near()) { Shop.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && CarShop.near()) { CarShop.open(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.giverNear && !G.over && ClothesShop.near()) { ClothesShop.open(); return; }
+  if (hit('Enter', 'NumpadEnter') && !Missions.cur && !G.over && NY.santaNear()) { NY.santaGift(); return; }
   if (hit('Enter', 'NumpadEnter') && !Missions.cur && !G.over && Maxim.p && Maxim.p.state !== 'down' && near(Maxim.p, 70)) { MaximJobs.offer(); return; }
   Weapons.update(dt);
   manageSpawns(dt);
@@ -843,7 +847,7 @@ window.onUpdateState = (st, msg) => { if (st === 'error') Updater.fail(msg); els
 setTimeout(() => Updater.check(false), 4000);
 
 // номер сборки → версия: до 16 — 2.0.N, 17 — 2.1, дальше 2.1.N
-function verName(n) { return n >= 20 ? (n === 20 ? '2.2' : '2.2.' + (n - 20)) : n >= 17 ? (n === 17 ? '2.1' : '2.1.' + (n - 17)) : '2.0.' + n; }
+function verName(n) { return n >= 22 ? (n === 22 ? '2.3' : '2.3.' + (n - 22)) : n >= 20 ? (n === 20 ? '2.2' : '2.2.' + (n - 20)) : n >= 17 ? (n === 17 ? '2.1' : '2.1.' + (n - 17)) : '2.0.' + n; }
 
 function appVersion() {
   try { if (window.Android && window.Android.version) return 'Версия ' + window.Android.version(); } catch (e) { /* нет моста */ }

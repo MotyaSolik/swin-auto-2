@@ -5,10 +5,11 @@ const WEAPONS = {
   sling: { name: 'Рогатка', icon: '🎯', price: 300, dmg: 20, cd: 0.55, speed: 720, range: 430, spread: 0.02 },
   water: { name: 'Водяной пистолет', icon: '🔫', price: 500, dmg: 5, cd: 0.09, speed: 520, range: 270, spread: 0.12 },
   stun: { name: 'Глушитель', icon: '⚡', price: 800, dmg: 10, cd: 0.8, speed: 950, range: 150, spread: 0 },
+  orbeez: { name: 'Орбиз-дробовик', icon: '🔵', price: 1500, dmg: 4, cd: 0.85, speed: 560, range: 250, spread: 0.32, pellets: 7 },
   scratch: { name: 'Чесалка для спины', icon: '🥢', price: 1000, dmg: 50, cd: 0.6, melee: true, reach: 46 },
 };
 const STUN_PED = 3, STUN_PLAYER = 1.5;   // сколько секунд лежит оглушённый
-const WEAPON_ORDER = ['fist', 'sling', 'water', 'stun', 'scratch'];
+const WEAPON_ORDER = ['fist', 'sling', 'water', 'stun', 'orbeez', 'scratch'];
 
 const Weapons = {
   cd: 0, shots: [],
@@ -50,11 +51,15 @@ const Weapons = {
     for (const p of G.peds) if (p.state !== 'down' && !p.dead) consider(p.x, p.y, p);
     for (const pid in Net.players) { const np = Net.players[pid]; if (!np.car) consider(np.rx, np.ry, pid); }
     if (best) { ang = Math.atan2(best.y - P.y, best.x - P.x); P.a = ang; }
-    ang += rand(-W2.spread, W2.spread);
-    this.shots.push({ x: P.x + Math.cos(ang) * 12, y: P.y + Math.sin(ang) * 12, vx: Math.cos(ang) * W2.speed, vy: Math.sin(ang) * W2.speed,
-      life: W2.range / W2.speed, id, dmg: this.damage(id), ox: P.x, oy: P.y });
+    const ORB = ['#ff5c8a', '#4fc3ff', '#7CFF6B', '#ffd54a', '#c792ff', '#ff9a3c'];
+    for (let k = 0; k < (W2.pellets || 1); k++) {   // дробовик — веер орбизов
+      const a = ang + rand(-W2.spread, W2.spread), sp = W2.speed * (W2.pellets ? rand(0.85, 1.1) : 1);
+      this.shots.push({ x: P.x + Math.cos(a) * 12, y: P.y + Math.sin(a) * 12, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: W2.range / W2.speed * (W2.pellets ? rand(0.8, 1.1) : 1), id, dmg: this.damage(id), ox: P.x, oy: P.y, col: pick(ORB) });
+    }
     P.punchT = 0.12;
     if (id === 'sling') { Sfx.tone(700, 0.06, 'triangle', 0.05, 220); this.alarm(); }
+    else if (id === 'orbeez') { Sfx.noise(0.12, 0.25, 900); Sfx.tone(220, 0.1, 'square', 0.05, 90); G.cam.shake = Math.max(G.cam.shake, 2.5); this.alarm(); }
     else if (id === 'stun') { Sfx.tone(1400, 0.18, 'sawtooth', 0.05, 260); Sfx.noise(0.12, 0.12, 3000, 'highpass'); this.alarm(); }
     else Sfx.noise(0.05, 0.1, 2400, 'highpass');
   },
@@ -71,7 +76,7 @@ const Weapons = {
     for (const s of this.shots) {
       s.life -= dt;
       const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt;
-      if (World.solid(nx, ny)) { s.life = 0; if (s.id === 'water') FX.add({ type: 'smoke', x: s.x, y: s.y, vx: 0, vy: 0, life: 0, max: 0.3, size: 4, grow: 10, c: 200 }); continue; }
+      if (World.solid(nx, ny)) { s.life = 0; if (s.id === 'orbeez') FX.add({ type: 'spark', x: s.x, y: s.y, vx: -s.vx * 0.2, vy: -s.vy * 0.2, life: 0, max: 0.2, size: 2 }); if (s.id === 'water') FX.add({ type: 'smoke', x: s.x, y: s.y, vx: 0, vy: 0, life: 0, max: 0.3, size: 4, grow: 10, c: 200 }); continue; }
       s.x = nx; s.y = ny;
       if (s.id === 'water' && Math.random() < 0.3) FX.add({ type: 'spark', x: s.x, y: s.y, vx: s.vx * 0.1, vy: s.vy * 0.1, life: 0, max: 0.15, size: 2 });
       if (s.enemy) {   // камень от копа: летит в игрока или его машину
@@ -90,8 +95,8 @@ const Weapons = {
       // прохожие
       for (const p of G.peds) {
         if (p.state === 'down' || p.dead || d2(p.x, p.y, s.x, s.y) > 13 * 13) continue;
-        const l = Math.hypot(s.vx, s.vy) || 1, push = s.id === 'water' ? 60 : 160;
-        hitPed(p, s.dmg, s.vx / l * push, s.vy / l * push, true, { water: s.id === 'water', stun: s.id === 'stun' });
+        const l = Math.hypot(s.vx, s.vy) || 1, push = s.id === 'water' ? 60 : s.id === 'orbeez' ? 70 : 160;
+        hitPed(p, s.dmg, s.vx / l * push, s.vy / l * push, true, { water: s.id === 'water', stun: s.id === 'stun', orb: s.id === 'orbeez' });
         s.life = 0; break;
       }
       if (s.life <= 0) continue;
@@ -100,7 +105,7 @@ const Weapons = {
         const np = Net.players[pid];
         if (np.car || d2(np.rx, np.ry, s.x, s.y) > 14 * 14) continue;
         Net.sendEvent(pid, 'shot', { dmg: s.dmg, w: s.id });
-        FX.text(np.rx, np.ry - 22, s.id === 'water' ? 'ПЛЮХ!' : s.id === 'stun' ? 'БЗЗТ!' : 'ЧПОК!', s.id === 'water' ? '#7fd4ff' : '#ffe14d');
+        FX.text(np.rx, np.ry - 22, s.id === 'water' || s.id === 'orbeez' ? 'ПЛЮХ!' : s.id === 'stun' ? 'БЗЗТ!' : 'ЧПОК!', s.id === 'water' ? '#7fd4ff' : '#ffe14d');
         s.life = 0; break;
       }
       if (s.life <= 0) continue;
@@ -127,6 +132,7 @@ const Weapons = {
         for (let k = 1; k <= n; k++) g.lineTo(lerp(s.ox, s.x, k / n) + (k < n ? rand(-5, 5) : 0), lerp(s.oy, s.y, k / n) + (k < n ? rand(-5, 5) : 0));
         g.stroke(); g.shadowBlur = 0;
       }
+      else if (s.id === 'orbeez') { g.fillStyle = s.col || '#ff5c8a'; g.beginPath(); g.arc(s.x, s.y, 3.6, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.arc(s.x - 1, s.y - 1, 1.2, 0, TAU); g.fill(); }
       else { g.fillStyle = 'rgba(110,190,255,0.85)'; g.beginPath(); g.ellipse(s.x, s.y, 4, 2.5, Math.atan2(s.vy, s.vx), 0, TAU); g.fill(); }
     }
   },
@@ -146,6 +152,8 @@ const Weapons = {
       g.fillStyle = '#c8955a'; g.beginPath(); g.ellipse(26, -7, 3, 4, 0, 0, TAU); g.fill();
       g.strokeStyle = '#7a4a22'; g.lineWidth = 0.8;
       for (const k of [-2, 0, 2]) { g.beginPath(); g.moveTo(26, -7 + k); g.lineTo(29.5, -7 + k * 1.3); g.stroke(); }
+    } else if (id === 'orbeez') {   // пластиковый дробовик с прозрачным магазином орбизов
+      g.fillStyle = '#2e6fd1'; g.fillRect(4, -8, 14, 4); g.fillStyle = '#ffd54a'; g.fillRect(10, -10, 4, 3); g.fillStyle = '#ff5c8a'; g.beginPath(); g.arc(12, -9, 1.5, 0, TAU); g.fill();
     } else if (id === 'stun') {
       g.fillStyle = '#222'; g.fillRect(6, -8, 9, 4); g.fillStyle = '#ffe14d'; g.fillRect(14, -9, 3, 6);
     } else {
@@ -175,8 +183,8 @@ const Shop = {
     it.push({ label: `🦺 Бронежилет — ${fmtMoney(1200)}`, sub: (P.armor || 0) >= 100 ? 'Уже надет, целый' : 'Забирает 75% урона, пока цел. Слетает при аресте и смерти',
       disabled: (P.armor || 0) >= 100 || P.money < 1200, accent: true,
       act: () => { P.money -= 1200; P.armor = 100; Sfx.cash(); Sfx.door(); HUD.big('БРОНЕЖИЛЕТ', 'Камни ППС теперь не так страшны', '#7fb2ff', 2.5); Save.save(); } });
-    const desc = { sling: 'Урон 20 · медленно, но далеко', water: 'Урон 5 · брызгает очень часто', stun: 'Урон 10 и оглушает на 3 с · бьёт вблизи', scratch: 'Урон 50 · только вплотную' };
-    for (const id of ['sling', 'water', 'stun', 'scratch']) {
+    const desc = { orbeez: 'Веер из 7 разноцветных орбизов по 4 урона · вблизи сносит с ног', sling: 'Урон 20 · медленно, но далеко', water: 'Урон 5 · брызгает очень часто', stun: 'Урон 10 и оглушает на 3 с · бьёт вблизи', scratch: 'Урон 50 · только вплотную' };
+    for (const id of ['sling', 'water', 'stun', 'orbeez', 'scratch']) {
       const W2 = WEAPONS[id];
       if (w.owned[id]) it.push({ label: `${W2.icon} ${W2.name} — куплено`, sub: desc[id] + ' · нажми, чтобы взять в руки', act: () => { Weapons.select(id); this.close(); } });
       else it.push({ label: `${W2.icon} ${W2.name} — ${fmtMoney(W2.price)}`, sub: desc[id], disabled: P.money < W2.price, accent: true, act: () => this.buy(id, W2.price) });

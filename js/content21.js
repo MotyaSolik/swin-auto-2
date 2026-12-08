@@ -82,6 +82,7 @@ const CLOTHES = [
   { id: 'hat:cowboy', kind: 'hat', v: 'cowboy', name: 'Ковбойская шляпа', price: 900 },
   { id: 'hat:bow', kind: 'hat', v: 'bow', name: 'Бантик (как у Ксюши)', price: 700 },
   { id: 'hat:crown', kind: 'hat', v: 'crown', name: 'Корона Короля', price: 6000 },
+  { id: 'hat:santa', kind: 'hat', v: 'santa', name: 'Новогодний колпак 🎄', price: 0 },
   { id: 'hat:none', kind: 'hat', v: 'none', name: 'Без шапки', price: 0 },
   { id: 'gl:shades', kind: 'glasses', v: 'shades', name: 'Тёмные очки', price: 0 },
   { id: 'gl:hearts', kind: 'glasses', v: 'hearts', name: 'Очки-сердечки', price: 500 },
@@ -153,7 +154,8 @@ const ClothesShop = {
 // Как и время суток, погода общая для всех: считается по часам сервера, меняется раз в 6 минут.
 const Weather = {
   SLOT: 360, kind: 'clear', rain: 0, fog: 0, shift: 0, flashT: 0, thunderT: 0,
-  pick(n) { const h = hash2(n, 77); return h < 0.55 ? 'clear' : h < 0.75 ? 'rain' : h < 0.85 ? 'storm' : 'fog'; },
+  pick(n) { const h = hash2(n, 77); if (typeof NY !== 'undefined' && NY.on()) return h < 0.4 ? 'clear' : h < 0.88 ? 'snow' : 'fog';   // зимой вместо дождя — снег
+    return h < 0.55 ? 'clear' : h < 0.75 ? 'rain' : h < 0.85 ? 'storm' : 'fog'; },
   update(dt) {
     const now = (Date.now() + (Net.tOff || 0)) / 1000, n = Math.floor(now / this.SLOT) + this.shift;
     this.kind = this.pick(n);
@@ -161,8 +163,9 @@ const Weather = {
     const prev = this.pick(n - 1);
     const rainOf = k => (k === 'rain' ? 0.75 : k === 'storm' ? 1 : 0), fogOf = k => (k === 'fog' ? 1 : k === 'storm' ? 0.35 : 0);
     this.rain = lerp(rainOf(prev), rainOf(this.kind), tr);
+    const snowOf = k => (k === 'snow' ? 1 : 0); this.snow = lerp(snowOf(prev), snowOf(this.kind), tr);
     this.fog = lerp(fogOf(prev), fogOf(this.kind), tr);
-    World.grip = 1 - this.rain * 0.25;   // мокрый асфальт
+    World.grip = 1 - this.rain * 0.25 - this.snow * 0.2;   // мокрый асфальт, снег — скользко
     // гроза: вспышки и гром
     if (this.kind === 'storm' && G.state !== 'title') {
       this.thunderT -= dt;
@@ -170,8 +173,8 @@ const Weather = {
     }
     this.flashT = Math.max(0, this.flashT - dt);
   },
-  icon() { return { clear: '', rain: '🌧', storm: '⛈', fog: '🌫' }[this.kind]; },
-  name() { return { clear: 'Ясно', rain: 'Дождь', storm: 'Гроза', fog: 'Туман' }[this.kind]; },
+  icon() { return { clear: '', rain: '🌧', storm: '⛈', fog: '🌫', snow: '❄' }[this.kind]; },
+  name() { return { clear: 'Ясно', rain: 'Дождь', storm: 'Гроза', fog: 'Туман', snow: 'Снег' }[this.kind]; },
 };
 
 // ====================== 💅 Задания Ксюши ======================

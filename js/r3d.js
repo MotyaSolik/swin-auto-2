@@ -264,6 +264,7 @@ const PigModel = {
       if (lk.hat === 'cap') { S(GEO.sphHi, M4(0.6, 27.6, 0, 0, 0, 0, 5.4, 3, 5.6), '#e74c3c'); S(GEO.box, M4(-5.4, 27.2, 0, 0, 0, 0.1, 5, 0.6, 6.4), '#c0392b'); }
       if (lk.hat === 'cowboy') { S(GEO.cyl, M4(0.8, 27.3, 0, 0, 0, 0, 9.5, 0.7, 9.5), '#8a5a2a'); S(GEO.cyl, M4(0.8, 29.5, 0, 0, 0, 0, 4.6, 4.4, 4.4), '#7a4a22'); S(GEO.cyl, M4(0.8, 28, 0, 0, 0, 0, 4.7, 0.8, 4.5), '#3a2a1a'); }
       if (lk.hat === 'crown') { S(GEO.cyl, M4(0.8, 28.8, 0, 0, 0, 0, 4.6, 2.8, 4.6), '#ffcc33'); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; S(GEO.cone, M4(0.8 + Math.cos(a) * 3.6, 31.6, Math.sin(a) * 3.6, 0, 0, 0, 1.2, 3.2, 1.2), '#ffcc33'); } S(GEO.sphLo, M4(5.3, 28.8, 0, 0, 0, 0, 0.9, 0.9, 0.9), '#d83030'); }
+      if (lk.hat === 'santa') { S(GEO.cone, M4(-0.6, 31.5, 0, 0, 0, 0.5, 5.4, 9, 5.4), '#d42a2a'); S(GEO.cyl, M4(0.8, 27.4, 0, 0, 0, 0, 5.9, 1.8, 5.9), '#ffffff'); S(GEO.sphLo, M4(-4.8, 34.5, 0, 0, 0, 0, 1.7, 1.7, 1.7), '#ffffff'); }
       if (lk.hat === 'bow') { S(GEO.sphLo, M4(0.5, 29.2, 0, 0, 0, 0, 1.5, 1.4, 1.5), '#ff3d8b'); for (const z of [-1, 1]) S(GEO.cone, M4(0.5, 29.2, z * 2.6, z * Math.PI / 2, 0, 0, 2.2, 4, 1.2), '#ff3d8b'); }
     }
     if (kind === 'player') {
@@ -277,6 +278,14 @@ const PigModel = {
       for (const z of [-1, 1]) { S(GEO.sphHi, M4(-3.6, 23.5, z * 6.2, 0, 0, 0, 2.6, 3.6, 2.6), '#e8b04a'); S(GEO.sphLo, M4(-2.2, 26, z * 5.6, 0, 0, 0, 1.2, 1.2, 1.2), '#ff3d8b'); }   // косички с резинками
       S(GEO.sphHi, M4(-1.2, 26.4, 0, 0, 0, 0, 5.6, 3.4, 6.2), '#e8b04a');   // чёлка-причёска
       S(GEO.box, M4(9.2, 20.4, 0, 0, 0, 0, 0.4, 0.6, 2.4), '#d81e5a');   // помада
+      hat = null;
+    }
+    if (hat === 'santa') {   // новогодний колпак (и борода у Деда Хрюроза)
+      S(GEO.cone, M4(-0.6, 31.5, 0, 0, 0, 0.5, 5.4, 9, 5.4), '#d42a2a');
+      S(GEO.torus, M4(0.8, 27.4, 0, Math.PI / 2, 0, 0, 5.8, 5.8, 4), '#ffffff');
+      S(GEO.cyl, M4(0.8, 27.4, 0, 0, 0, 0, 5.9, 1.6, 5.9), '#ffffff');
+      S(GEO.sphLo, M4(-4.8, 34.5, 0, 0, 0, 0, 1.7, 1.7, 1.7), '#ffffff');
+      if (kind === 'santa') { S(GEO.sphHi, M4(6.2, 18.6, 0, 0, 0, 0, 3.6, 5.2, 5.2), '#ffffff'); S(GEO.sphLo, M4(7.6, 22.8, 0, 0, 0, 0, 1.6, 1.2, 4.2), '#ffffff'); S(GEO.box, M4(0.4, 11, 0, 0, 0, 0, 13, 1.8, 14.6), '#1a1a1a'); }
       hat = null;
     }
     if (hat) {
@@ -961,7 +970,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
       if (!isOnScreen(p.x, p.y, 60)) { const o = this.pigMeshes.get(p); if (o) { o.root.visible = false; o.seen = this.frameId; } continue; }
       let o = this.pigMeshes.get(p);
       if (!o) {
-        o = this.makePig(p.shirt, p.skin, p.swat ? '#111' : p.cop ? '#1d3d8f' : p.hat, p.swat ? 'swat' : p.cop ? 'cop' : p.vip === 'maxim' ? 'maxim' : 'ped');
+        o = this.makePig(p.shirt, p.skin, p.swat ? '#111' : p.cop ? '#1d3d8f' : p.hat, p.swat ? 'swat' : p.cop ? 'cop' : p.vip === 'maxim' ? 'maxim' : p.vip === 'santa' ? 'santa' : 'ped');
         this.scene.add(o.root); this.pigMeshes.set(p, o);
       }
       o.seen = this.frameId;
@@ -1162,6 +1171,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
     this.placeMarkers();
     this.shadows.instanceMatrix.needsUpdate = true;
     this.ambient(dt);
+    NY.render(dt);
     this.updateBooms(dt);
     if (this.ren.shadowMap.enabled) {   // тени — вокруг того места, куда смотрит камера
       const f = this.camFocus || this.cam.position, d = this.sunDir || new THREE.Vector3(-0.5, 1, 0.3).normalize();
@@ -1580,6 +1590,7 @@ totalEmissiveRadiance += vec3(1.0, 0.76, 0.4) * wlit * uNight * 0.85;`)
         if (pd.angry > 0) { g.font = `bold 14px ${FONT}`; g.textAlign = 'center'; outlined(g, '💢', top.x, top.y - 10, '#ff4040', '#000', 2); }
         g.globalAlpha = 1;
       }
+      if (pd.vip === 'santa') { g.font = `bold 13px ${FONT}`; g.textAlign = 'center'; outlined(g, '🎅 Дед Хрюроз', top.x, top.y - 12, '#ff3d5c', '#000', 3); }
       if (pd.vip === 'maxim') { g.font = `bold 13px ${FONT}`; g.textAlign = 'center'; outlined(g, '💅 Ксюша', top.x, top.y - 12, '#ff8fc0', '#000', 3); }
       if (pd.special === 'wait') {
         const kk = Math.sin(G.time * 8) > 0;

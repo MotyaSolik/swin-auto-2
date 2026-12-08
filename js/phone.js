@@ -99,9 +99,9 @@ const Phone = {
   },
 
   places() {
-    const L = [['bacon', 'Закусочная Ветчины'], ['factory', 'Мясокомбинат'], ['pier', 'Причал №5'], ['heli', 'Вертолётная площадка'], ['carshop', 'Автосалон «Хрю-Моторс»'], ['clothes', 'Бутик «Хрю-Шик»'], ['wash', 'Автомойка'], ['club', 'Клуб «Свиная Отбивная»'], ['prison', 'Тюрьма «Свинарник»'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Портовый Банк'],
+    const L = [['bacon', 'Закусочная Ветчины'], ['factory', 'Мясокомбинат'], ['pier', 'Причал №5'], ['heli', 'Вертолётная площадка'], ['nytree', '🎄 Ёлка и Дед Хрюроз'], ['nygift', '🎁 Ближайший подарок'], ['carshop', 'Автосалон «Хрю-Моторс»'], ['clothes', 'Бутик «Хрю-Шик»'], ['wash', 'Автомойка'], ['club', 'Клуб «Свиная Отбивная»'], ['prison', 'Тюрьма «Свинарник»'], ['paint', 'Хрю-Покраска (ближайшая)'], ['scrap', 'Хрюк-Утиль'], ['bank', 'Портовый Банк'],
       ['taxi', 'Такси «Якорь»'], ['pizza', 'Шаурма'], ['race', 'Старт гонок в доках'], ['arcade', 'Игротека'], ['home', 'Твой гараж'], ['lawyer', 'Адвокат Свинкин'], ['gunshop', 'Хрю-Ствол'], ['hospital', 'Больница'], ['police', 'Участок ППС']];
-    return L.map(([id, name]) => ({ id, name, p: id === 'paint' ? nearestPaint() : World.places[id] })).filter(x => x.p);
+    return L.map(([id, name]) => ({ id, name, p: id === 'paint' ? nearestPaint() : id === 'nytree' ? (NY.on() ? NY.tree : null) : id === 'nygift' ? NY.nearestGift() : World.places[id] })).filter(x => x.p);
   },
 
   // элементы текущего экрана: { label, sub, icon, color, act }

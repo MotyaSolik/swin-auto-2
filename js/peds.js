@@ -21,7 +21,7 @@ class Ped {
     this.shirt = pick(SHIRTS); this.skin = pick(SKINS);
     this.t = Math.random() * 10; this.vx = 0; this.vy = 0; this.spin = 0; this.downT = 0;
     this.flee = 0; this.fx = 0; this.fy = 0; this.tx = x; this.ty = y; this.off = rand(-14, 14);
-    this.hat = Math.random() < 0.25 ? pick(['#222', '#c0392b', '#2c3e50', '#f5f5f5', '#d4a017']) : null;
+    this.hat = typeof NY !== 'undefined' && NY.on() && Math.random() < 0.4 ? 'santa' : Math.random() < 0.25 ? pick(['#222', '#c0392b', '#2c3e50', '#f5f5f5', '#d4a017']) : null;
     this.special = null; this.dead = false;
     this.hp = this.maxHp = randi(70, 110); this.hpShow = 0; this.ko = false;
     this.angry = 0; this.atkCd = 0; this.hitT = 0; this.punchT = 0;
@@ -213,7 +213,7 @@ function hitPed(p, dmg, vx, vy, byPlayer, opts = {}) {
   p.vx = vx; p.vy = vy; p.hitT = 0.25; p.state = 'walk';
   if (byPlayer) {
     if (byPlayer !== 'quiet') Police.crime(cop ? 0.6 : 0.12, cop ? 1 : 0, cop ? 'ППС видит драку!' : null);
-    if (p.angry > 0 || Math.random() < (opts.water ? 0.2 : 0.35)) { p.angry = 9; if (Math.random() < 0.7) p.sayIt(pick(opts.water ? ['Я мокрый!', 'Ну всё, хрюндель!', 'Мой пиджак!'] : SAY_ANGRY)); }
+    if (p.angry > 0 || Math.random() < (opts.water ? 0.2 : 0.35)) { p.angry = 9; if (Math.random() < 0.7) p.sayIt(pick(opts.water ? ['Я мокрый!', 'Ну всё, хрюндель!', 'Мой пиджак!'] : opts.orb ? ['Это что, орбизы?!', 'Они липкие!', 'Ай, щекотно и больно!'] : SAY_ANGRY)); }
     else { p.state = 'flee'; p.flee = 3; p.fx = vx; p.fy = vy; if (Math.random() < 0.7) p.sayIt(pick(opts.water ? ['Фу, мокро!', 'Я только высох!', 'Хрю-у!'] : SAY_PUNCHED)); }
   }
 }

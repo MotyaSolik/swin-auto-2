@@ -272,6 +272,7 @@ const Title = {
     outlined(g, ul, ub.x + ub.r, ub.y + ub.r + 16 * s, av ? '#ffd54a' : '#ddd', '#000', 3);
     const um = Updater.message();
     if (um && Updater.state !== 'idle') { g.font = `${Math.round(10 * s + 3)}px ${FONT}`; wrapText(g, um, Math.min(300, W * 0.4)).slice(0, 3).forEach((l, i) => outlined(g, l, ub.x + ub.r, ub.y + ub.r + 34 * s + i * 16 * s, '#ffd54a', '#000', 3)); }
+    NY.drawMenu(g, L);
     // бегущая строка новостей
     this.ticker(g, L);
   },
