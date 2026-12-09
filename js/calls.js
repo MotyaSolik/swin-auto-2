@@ -61,7 +61,7 @@ const Calls = {
       { id: 'decline', label: 'Отклонить', col: '#e6501a', x: cx, y: cy - dy, r, rot: Math.PI * 0.75 },
       { id: 'accept', label: 'Принять', col: '#19e04f', x: cx - dx, y: cy, r, rot: 0 },
       { id: 'sykl', label: 'Сыклонить', col: '#4a1fe0', x: cx + dx, y: cy, r, rot: 0, flip: true },
-      { id: 'bow', label: 'Паклонк', col: '#ffee00', x: cx, y: cy + dy, r, rot: -Math.PI * 0.75, flip: true, dark: true },
+      { id: 'bow', label: 'Паклонк', col: '#ffee00', x: cx, y: cy + dy, r, rot: -Math.PI * 0.25, dark: true },
     ];
   },
 
