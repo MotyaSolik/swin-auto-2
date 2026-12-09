@@ -165,8 +165,18 @@ const Admin = {
     if (this.me() && !this.isAdminUid(e.auid) && (e.k === 'kick' || e.k === 'tpme')) return true;   // модератор не командует админом
     if (e.k === 'kick') { Net.leave(); HUD.big('ТЕБЯ ВЫГНАЛИ', 'Админ выгнал тебя из комнаты', '#ff5050', 4); return true; }
     if (e.k === 'ann') { this.showAnn(e.m || '', !this.isAdminUid(e.auid)); return true; }
+    if (e.k === 'pcall') { if (G.state === 'play' && !G.over) Calls.ring(Calls.copCaller(e.nick, Number(e.w), e.wid)); return true; }
     if (e.k === 'tpme') { if (G.state === 'play') this.teleport(Number(e.x) || 0, Number(e.y) || 0); return true; }
     return true;
+  },
+
+  // ППС звонит всем в комнате и спрашивает про самого разыскиваемого
+  copCallAll() {
+    const w = Calls.wanted();
+    if (!w) { HUD.toast('🚓 Никто не в розыске'); return; }
+    let n = 0;
+    for (const id in Net.players) if (id !== w.id) { Net.sendEvent(id, 'pcall', { nick: w.n, w: w.w, wid: w.id }); n++; }
+    HUD.toast(`🚓 ППС звонит ${n} игрокам про ${w.n}`);
   },
 
   // ---------- пункты админ-панели в телефоне ----------
@@ -196,6 +206,7 @@ const Admin = {
       { label: `🚓 Без копов: ${this.noCops ? 'ВКЛ' : 'выкл'}`, sub: 'Розыск всегда 0', act: () => { this.noCops = !this.noCops; Police.clearWanted(); } },
       { label: '💰 +$10 000', act: () => { P.money += 10000; Sfx.cash(); } },
       { label: '📞 Позвонить мне (тест)', act: () => setTimeout(() => Calls.ring(pick(CALLERS)), 300) },
+      { label: '🚓 Звонок ППС мне (тест)', sub: '«Видели ли вы его?»', act: () => { const w = Calls.wanted(); setTimeout(() => Calls.ring(w ? Calls.copCaller(w.n, w.w, w.id) : Calls.copCaller('Хрюндель', 3, '')), 300); } },
       { label: '💰 +$100 000', act: () => { P.money += 100000; Sfx.cash(); } },
       { label: '⭐ Дать 5 звёзд', sub: 'Проверить погоню', act: () => { this.noCops = false; Police.crime(0, 5); } },
       { label: '🧹 Снять розыск', act: () => Police.clearWanted() },
@@ -212,6 +223,7 @@ const Admin = {
     for (const uid in Mods.map) it.push({ label: '🔰 Малый админ: ' + (typeof Mods.map[uid] === 'string' ? Mods.map[uid] : uid.slice(0, 6)), sub: 'Нажми — снять права', act: () => Mods.set(uid, Mods.map[uid], false) });
     it.push({ label: '🏷 Моя роль', sub: (Roles.mine() || {}).t || 'нет', act: () => { this.roleFor = { uid: Account.user.uid, n: Account.user.nick }; Ph.screen = 'adminRole'; Ph.sel = 0; } });
     if (Net.room) {
+      it.push({ label: '🚓 ППС: обзвонить всех про розыск', sub: (() => { const w = Calls.wanted(); return w ? `Про ${w.n} ${'★'.repeat(w.w)}` : 'Сейчас никто не в розыске'; })(), act: () => this.copCallAll() });
       it.push({ label: '📢 Объявление всей комнате', act: () => TextInput.ask({ title: 'Объявление от админа', max: 80, done: t => this.announce(t) }) });
       for (const id in Net.players) {
         const p = Net.players[id];

@@ -179,7 +179,7 @@ const Net = {
 
   onEvent(e) {
     if (!e) return;
-    if (e.k === 'kick' || e.k === 'ann' || e.k === 'tpme') { Admin.onEvent(e); return; }
+    if (e.k === 'kick' || e.k === 'ann' || e.k === 'tpme' || e.k === 'pcall') { Admin.onEvent(e); return; }
     if (e.k === 'money') {
       const v = Math.floor(clamp(Number(e.v) || 0, 0, 1e6));
       if (v > 0) { P.money += v; Sfx.cash(); Phone.sms(e.n || 'Игрок', `Перевёл тебе ${fmtMoney(v)} 💸`, { fromId: e.from, color: this.colorOf(e.from || '') }); Save.save(); }
@@ -191,6 +191,11 @@ const Net = {
       Phone.sms('Мэрия Порт-Окорока', govText(nick, lvl));
       HUD.big('ЧРЕЗВЫЧАЙНАЯ СИТУАЦИЯ', `${nick} — угроза ${THREATS[lvl - 1].level} уровня ${'🌈'.repeat(lvl)}`, '#ff6fa8', 3.5);
       Sfx.tone(880, 0.5, 'square', 0.05, 440);
+      return;
+    }
+    if (e.k === 'snitch') {
+      Phone.sms('ППС Порт-Окорока', `🚨 ${String(e.n || 'Кто-то').slice(0, 20)} видел тебя и сдал полиции! Копы уже едут.`);
+      if (G.state !== 'title' && !G.over && Police.stars() > 0) { Police.crime(0.5, 0, 'Тебя сдали!'); Police.seen = true; }
       return;
     }
     if (e.k === 'sms') { if (e.m) Phone.sms(e.n || 'Игрок', String(e.m).slice(0, 80), { fromId: e.from, color: this.colorOf(e.from || '') }); return; }

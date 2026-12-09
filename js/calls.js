@@ -31,11 +31,23 @@ const CALLERS = [
 ];
 
 const Calls = {
-  t: rand(70, 140), cur: null, ringT: 0, beep: 0, missed: 0,
+  t: rand(70, 140), copT: rand(30, 60), cur: null, ringT: 0, beep: 0, missed: 0,
+
+  // самый разыскиваемый игрок в нашем онлайн-мире (кроме нас)
+  wanted() {
+    if (typeof Net === 'undefined' || !Net.room) return null;
+    let best = null;
+    for (const id in Net.players) { const p = Net.players[id]; if (p.w >= 1 && performance.now() - (p.recv || 0) < NET_STALE && (!best || p.w > best.w)) best = p; }
+    return best;
+  },
+  // звонок ППС: «Видели ли вы его?»
+  copCaller(nick, w, id) { return { name: 'ППС Порт-Окорока', face: '#4f7cff', cop: true, nick: String(nick || 'Игрок').slice(0, 20), w: clamp(Math.round(w) || 1, 1, 6), id: id || '' }; },
 
   // пора ли звонить: только во время игры, без задания и не чаще раза в 2–4 минуты
   tick(dt) {
     if (G.state !== 'play' || G.over || Missions.cur) return;
+    const wp = this.wanted();
+    if (wp) { this.copT -= dt; if (this.copT <= 0) { this.copT = rand(90, 150); this.ring(this.copCaller(wp.n, wp.w, wp.id)); return; } }
     this.t -= dt;
     if (this.t > 0) return;
     this.t = rand(120, 240);
@@ -49,7 +61,7 @@ const Calls = {
       { id: 'decline', label: 'Отклонить', col: '#e6501a', x: cx, y: cy - dy, r, rot: Math.PI * 0.75 },
       { id: 'accept', label: 'Принять', col: '#19e04f', x: cx - dx, y: cy, r, rot: 0 },
       { id: 'sykl', label: 'Сыклонить', col: '#4a1fe0', x: cx + dx, y: cy, r, rot: 0, flip: true },
-      { id: 'bow', label: 'Паклонк', col: '#ffee00', x: cx, y: cy + dy, r, rot: -Math.PI * 0.75, dark: true },
+      { id: 'bow', label: 'Паклонк', col: '#ffee00', x: cx, y: cy + dy, r, rot: Math.PI * 0.25, dark: true },
     ];
   },
 
@@ -78,6 +90,7 @@ const Calls = {
       return;
     }
     if (act === 'sykl') { this.syklonit(c); return; }
+    if (c.cop) { this.copTalk(c); return; }
     // принять
     const [text, fx] = pick(c.talk);
     Game.dialog(c.name, 'Входящий звонок', text, null, null);
@@ -85,6 +98,18 @@ const Calls = {
     if (fx === 'blind') Police.blind = 20;
     if (fx === 'gang') Phone.sms('Колбасный Король', 'Жди гостей 🐗');
     Save.save();
+  },
+
+  copTalk(c) {
+    const reward = 100 * c.w;
+    Game.dialog('ППС Порт-Окорока', 'Розыск ' + '★'.repeat(c.w),
+      `Здравствуйте, это полиция. Разыскивается игрок «${c.nick}». Видели ли вы его? Где он был?`,
+      `Награда за наводку: ${fmtMoney(reward)}  ·  ОК — «да, видел»`, () => {
+        P.money += reward; Sfx.cash(); Save.save();
+        HUD.big('НАВОДКА', `Ты сдал ${c.nick} полиции: +${fmtMoney(reward)}`, '#4f7cff', 3);
+        if (c.id && typeof Net !== 'undefined' && Net.players[c.id]) Net.sendEvent(c.id, 'snitch', { w: c.w });
+        setTimeout(() => Phone.sms('ППС Порт-Окорока', 'Спасибо за помощь следствию! 🚓'), 1500);
+      });
   },
 
   // сыклонить: сбросить так, что загорается машина
@@ -104,8 +129,9 @@ const Calls = {
     // кто звонит
     g.fillStyle = c.face; g.beginPath(); g.arc(W / 2, H * 0.13, 28 * s * pulse, 0, TAU); g.fill();
     HUD.pigFace(g, W / 2, H * 0.13 + 2 * s, 0.55 * s);
+    if (c.cop) { g.fillStyle = '#1a2a6a'; g.fillRect(W / 2 - 16 * s, H * 0.13 - 26 * s, 32 * s, 9 * s); g.fillStyle = '#ffd54a'; g.fillRect(W / 2 - 3 * s, H * 0.13 - 25 * s, 6 * s, 6 * s); }
     g.textAlign = 'center'; g.font = `${Math.round(22 * s)}px ${FONT}`; g.fillStyle = '#fff'; g.fillText(c.name, W / 2, H * 0.13 + 50 * s);
-    g.font = `${Math.round(13 * s)}px ${FONT}`; g.fillStyle = '#aaa'; g.fillText('Входящий вызов' + '.'.repeat(1 + ((this.ringT * 3) | 0) % 3), W / 2, H * 0.13 + 70 * s);
+    g.font = `${Math.round(13 * s)}px ${FONT}`; g.fillStyle = '#aaa'; g.fillText((c.cop ? `🚨 Насчёт ${c.nick} ${'★'.repeat(c.w)} · ` : '') + 'Входящий вызов' + '.'.repeat(1 + ((this.ringT * 3) | 0) % 3), W / 2, H * 0.13 + 70 * s);
     // кнопки ромбом, как на настоящем телефоне (только с двумя лишними)
     for (const b of this.buttons()) {
       g.fillStyle = b.col; g.beginPath(); g.arc(b.x, b.y, b.r * (b.id === 'accept' ? pulse : 1), 0, TAU); g.fill();
