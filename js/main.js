@@ -117,7 +117,7 @@ const Touch = {
     }
     if (G.state === 'win') { if (type === 'start') Pressed.Enter = true; return; }
     if (G.state === 'map') { if (type === 'start') Pressed.Escape = true; return; }
-    if (G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'clothes' || G.state === 'jail') { const t = e.changedTouches[0]; if (type === 'start' && t) G.click = { x: t.clientX, y: t.clientY }; return; }
+    if (G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'clothes' || G.state === 'jail' || G.state === 'ringing') { const t = e.changedTouches[0]; if (type === 'start' && t) G.click = { x: t.clientX, y: t.clientY }; return; }
     const L = this.layout();
     for (const t of e.changedTouches) {
       const x = t.clientX, y = t.clientY, id = t.identifier;
@@ -261,7 +261,7 @@ canvas.addEventListener('mousedown', e => {
   if (G.state === 'splash') { G.splashSkip = true; return; }
   if (G.state === 'minigame') { HJ.pointer(e.clientX, e.clientY, true); return; }
   if (G.state === 'play') Tutorial.click({ x: e.clientX, y: e.clientY });
-  if (G.state === 'title' || G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'clothes' || G.state === 'jail') G.click = { x: e.clientX, y: e.clientY };
+  if (G.state === 'title' || G.state === 'pause' || G.state === 'phone' || G.state === 'garage' || G.state === 'shop' || G.state === 'carshop' || G.state === 'clothes' || G.state === 'jail' || G.state === 'ringing') G.click = { x: e.clientX, y: e.clientY };
 });
 
 // ---------- Состояние ----------
@@ -687,6 +687,7 @@ function update(dt) {
   if (G.state === 'shop') { Shop.update(); return; }
   if (G.state === 'carshop') { CarShop.update(); return; }
   if (G.state === 'clothes') { ClothesShop.update(); return; }
+  if (G.state === 'ringing') { Calls.update(dt); updateCamera(dt); return; }
   if (G.state === 'jail') { Jail.update(dt); simWorld(dt); manageSpawns(dt); updateCamera(dt); return; }
 
   if (hit('Escape', 'KeyP')) { G.state = 'pause'; G.pauseMenu = 'main'; G.click = null; if (['uptodate', 'browser', 'error'].includes(Updater.state)) Updater.state = 'idle'; return; }
@@ -711,6 +712,7 @@ function update(dt) {
   Admin.tick();
   Biz.tick(dt);
   NY.tick(dt);
+  Calls.tick(dt);
   OnlineFun.tick();
   Tutorial.tick(dt);
   Maxim.tick(dt);
@@ -773,6 +775,7 @@ function draw() {
   if (G.state === 'carshop') CarShop.draw(g);
   if (G.state === 'clothes') ClothesShop.draw(g);
   if (G.state === 'jail') Jail.draw(g);
+  if (G.state === 'ringing') Calls.draw(g);
   if (G.state === 'map') HUD.drawBigMap(g);
   if (G.state === 'pause') drawPause(g);
   if (G.state === 'win') drawWin(g);
@@ -903,6 +906,7 @@ window.androidBack = () => {
   if (G.state === 'carshop') { CarShop.close(); return true; }
   if (G.state === 'clothes') { ClothesShop.close(); return true; }
   if (G.state === 'jail') return true;
+  if (G.state === 'ringing') { Calls.answer('decline'); return true; }
   if (G.state === 'minigame') { HJ.close(false); return true; }
   if (G.state === 'title') { if (Title.menu !== 'main') { Title.go('main'); return true; } return false; }
   if (G.state === 'phone') { Phone.back(); return true; }

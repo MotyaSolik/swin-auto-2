@@ -195,6 +195,7 @@ const Admin = {
       { label: `🛡 Бессмертие: ${this.god ? 'ВКЛ' : 'выкл'}`, sub: 'Здоровье не кончается', act: () => { this.god = !this.god; } },
       { label: `🚓 Без копов: ${this.noCops ? 'ВКЛ' : 'выкл'}`, sub: 'Розыск всегда 0', act: () => { this.noCops = !this.noCops; Police.clearWanted(); } },
       { label: '💰 +$10 000', act: () => { P.money += 10000; Sfx.cash(); } },
+      { label: '📞 Позвонить мне (тест)', act: () => setTimeout(() => Calls.ring(pick(CALLERS)), 300) },
       { label: '💰 +$100 000', act: () => { P.money += 100000; Sfx.cash(); } },
       { label: '⭐ Дать 5 звёзд', sub: 'Проверить погоню', act: () => { this.noCops = false; Police.crime(0, 5); } },
       { label: '🧹 Снять розыск', act: () => Police.clearWanted() },
