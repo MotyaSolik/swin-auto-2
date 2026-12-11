@@ -401,6 +401,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("window.androidResume && window.androidResume()", null);
         hideSystemBars();
         if (pendingInstall && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls())) {
             installApk();

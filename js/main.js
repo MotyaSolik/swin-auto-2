@@ -656,6 +656,7 @@ function update(dt) {
   G.time += dt;
   Weather.update(dt);
   Radio.update();
+  Sfx.update();   // каждый кадр в любом состоянии — иначе мотор и сирена «залипают» одной нотой (тюрьма, меню, пауза)
   HUD.update(dt);
   if (G.state !== 'title') Net.update(dt);
     if (TextInput.open || AccForm.open) return;   // пока вводим текст, игра на паузе
@@ -681,7 +682,7 @@ function update(dt) {
   if (G.state === 'pause') { updatePause(); return; }
   if (G.state === 'map') { if (hit('KeyM', 'Escape', 'Tab')) G.state = 'play'; return; }
   if (G.state === 'win') { if (hit('Enter', 'NumpadEnter')) G.state = 'play'; return; }
-  if (G.state === 'phone') { Phone.update(); Sfx.update(); return; }
+  if (G.state === 'phone') { Phone.update(); return; }
   if (G.state === 'minigame') { HJ.update(dt); return; }
   if (G.state === 'garage') { Garage.update(); return; }
   if (G.state === 'shop') { Shop.update(); return; }
@@ -725,7 +726,6 @@ function update(dt) {
   Weapons.update(dt);
   manageSpawns(dt);
   updateCamera(dt);
-  Sfx.update();
 
   if (G.over) { G.over.t -= dt; if (G.over.t <= 0) Game.respawn(); }
   const o = playerPos();
@@ -916,4 +916,5 @@ window.androidBack = () => {
   if (G.state === 'dialog') { G.dialog = null; G.state = 'play'; return true; }
   return false;
 };
-window.androidPause = () => { if (G.state === 'play') G.state = 'pause'; Save.save(); };
+window.androidPause = () => { if (G.state === 'play') G.state = 'pause'; Save.save(); Sfx.pauseAll(); };
+window.androidResume = () => Sfx.resumeAll();

@@ -34,6 +34,18 @@ const Sfx = {
     } catch (e) { this.ctx = null; }
   },
 
+  // приложение свернули / вернули: глушим всё (WebAudio, радио, свою музыку)
+  bg: false,
+  pauseAll() {
+    this.bg = true;
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    if (typeof Radio !== 'undefined' && Radio.el && !Radio.el.paused) Radio.el.pause();
+  },
+  resumeAll() {
+    this.bg = false;
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  },
+
   toggle() {
     this.on = !this.on;
     if (this.master) this.master.gain.value = this.on ? 0.5 : 0;
@@ -72,7 +84,7 @@ const Sfx = {
   update() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const c = P.car && G.state === 'play' ? P.car : null;
+    const c = P.car && G.state === 'play' && !G.over ? P.car : null;
     if (c) {
       const r = Math.abs(c.fwd()) / c.m.max;
       this.eng.o.frequency.setTargetAtTime(42 + r * 150 + Math.max(0, c.ctl.th) * 12, t, 0.06);
@@ -87,8 +99,11 @@ const Sfx = {
     let best = 1e9;
     const o = playerPos();
     for (const k of G.cars) if (k.siren) best = Math.min(best, dist(k.x, k.y, o.x, o.y));
-    const lvl = G.state === 'play' ? clamp(1 - best / 1000, 0, 1) : 0;
+    const lvl = G.state === 'play' && !G.over ? clamp(1 - best / 1000, 0, 1) : 0;
     this.sir.o.frequency.setTargetAtTime(((G.time * 2.2) | 0) % 2 ? 960 : 720, t, 0.03);
     this.sir.g.gain.setTargetAtTime(0.03 * lvl, t, 0.1);
   },
 };
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) Sfx.pauseAll(); else Sfx.resumeAll(); });
+window.addEventListener('pagehide', () => Sfx.pauseAll());

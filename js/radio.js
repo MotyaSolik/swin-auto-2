@@ -121,7 +121,7 @@ const Radio = {
   // каждый кадр: играет только в машине во время игры, тише на паузе нельзя — просто стоп
   update() {
     if (!this.el || this.st < 0) return;
-    const play = !!P.car && (G.state === 'play' || G.state === 'phone' || G.state === 'dialog' || G.state === 'map');
+    const play = !Sfx.bg && !document.hidden && !!P.car && (G.state === 'play' || G.state === 'phone' || G.state === 'dialog' || G.state === 'map');
     if (play && this.el.paused && Sfx.on) this.el.play().catch(() => {});
     if ((!play || !Sfx.on) && !this.el.paused) this.el.pause();
     this.el.volume = Sfx.on ? this.vol : 0;
